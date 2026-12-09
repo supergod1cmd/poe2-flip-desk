@@ -1,0 +1,14 @@
+# build output
+node_modules/
+desktop/dist/
+desktop/app/
+web/dist/
+
+# local, non-redistributable assets (see web/build.py)
+web/local/
+
+# personal data — never commit
+state*.json
+*.jsonl
+captures/
+.env

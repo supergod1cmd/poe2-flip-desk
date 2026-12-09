@@ -1,0 +1,57 @@
+{
+  "name": "poe2-flip-desk",
+  "productName": "PoE2 Flip Desk",
+  "version": "1.0.1",
+  "description": "PoE2 Currency Exchange helper",
+  "author": "supergod1cmd",
+  "main": "main.js",
+  "private": true,
+  "scripts": {
+    "start": "electron ."
+  },
+  "build": {
+    "appId": "com.codog.poe2flipdesk",
+    "productName": "PoE2 Flip Desk",
+    "files": [
+      "main.js",
+      "preload.js",
+      "app/**/*",
+      "icon.png"
+    ],
+    "directories": {
+      "output": "dist"
+    },
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "icon": "icon.png",
+      "signAndEditExecutable": false
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "PoE2 Flip Desk",
+      "artifactName": "PoE2 Flip Desk Setup ${version}.${ext}"
+    }
+  },
+  "devDependencies": {
+    "electron": "^33.4.11",
+    "electron-builder": "^25.1.8",
+    "pe-library": "^2.0.3",
+    "resedit": "^2.0.3"
+  },
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/supergod1cmd/poe2-flip-desk.git"
+  }
+}
