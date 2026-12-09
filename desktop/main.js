@@ -1,11 +1,16 @@
 // PoE2 Flip Desk — desktop shell.
 // Loads the same page the Claude artifact used and gives it the desktop features it needs
 // (files, the PowerShell screen reader, the global hotkey). It never sends input to the game.
-const { app, BrowserWindow, globalShortcut, ipcMain, Menu, shell, net } = require('electron');
+const { app, BrowserWindow, globalShortcut, ipcMain, Menu, shell, net, protocol } = require('electron');
 const path = require('path');
 const fs = require('fs');
 const crypto = require('crypto');
 const { spawn } = require('child_process');
+
+// Item pictures: the page asks for pfd-icon://cdn/gen/image/<...>.png; see iconResponse below.
+protocol.registerSchemesAsPrivileged([
+  { scheme: 'pfd-icon', privileges: { standard: true, secure: true, supportFetchAPI: true } }
+]);
 
 if (!app.requestSingleInstanceLock()) {
   app.quit();
@@ -100,6 +105,75 @@ ipcMain.handle('pfd:focus', () => {
   }
   return true;
 });
+
+// ---- item pictures: a small cache in front of the game's image server ----
+// The page only names a picture (its address on web.poecdn.com). Pictures are fetched once,
+// checked to be PNG or WebP, saved under a name made from the address (so a changed picture
+// gets a new address and is fetched again) and served from disk after that, offline included.
+// A picture that can't be had answers 404 and the page shows the item's letter instead.
+const ICON_HOST = process.env.PFD_TEST_ICON_HOST || 'https://web.poecdn.com'; // test switch
+const ICON_PATH = /^\/gen\/image\/[A-Za-z0-9_\-./=]+\.(png|webp)$/;
+const iconDir = () => path.join(app.getPath('userData'), 'icon-cache');
+const iconJobs = new Map();
+const iconMissing = new Map(); // picture -> time it failed; not asked for again for 30 minutes
+let iconActive = 0;
+const iconWaiting = [];
+async function iconSlot(fn) {
+  if (iconActive >= 6) await new Promise(res => iconWaiting.push(res));
+  iconActive++;
+  try {
+    return await fn();
+  } finally {
+    iconActive--;
+    const next = iconWaiting.shift();
+    if (next) next();
+  }
+}
+const isImage = b =>
+  (b.length > 8 && b[0] === 0x89 && b.toString('latin1', 1, 4) === 'PNG') ||
+  (b.length > 12 && b.toString('latin1', 0, 4) === 'RIFF' && b.toString('latin1', 8, 12) === 'WEBP');
+async function iconResponse(req) {
+  let u, p;
+  try {
+    u = new URL(req.url);
+    p = decodeURIComponent(u.pathname);
+  } catch (e) {
+    return new Response('', { status: 400 });
+  }
+  if (u.hostname !== 'cdn' || !ICON_PATH.test(p) || p.includes('..'))
+    return new Response('', { status: 400 });
+  const ext = p.endsWith('.webp') ? 'webp' : 'png';
+  const headers = { 'Content-Type': 'image/' + ext, 'Cache-Control': 'public, max-age=31536000, immutable' };
+  const key = crypto.createHash('sha1').update(p).digest('hex');
+  const file = path.join(iconDir(), key + '.' + ext);
+  try {
+    return new Response(await fs.promises.readFile(file), { headers });
+  } catch (e) {}
+  if (Date.now() - (iconMissing.get(key) || 0) < 30 * 60e3) return new Response('', { status: 404 });
+  let job = iconJobs.get(key);
+  if (!job) {
+    job = iconSlot(async () => {
+      const r = await net.fetch(ICON_HOST + p, {
+        headers: { 'User-Agent': 'PoE2FlipDesk/' + app.getVersion() }
+      });
+      if (!r.ok) throw new Error('status ' + r.status);
+      const b = Buffer.from(await r.arrayBuffer());
+      if (b.length > 2e6 || !isImage(b)) throw new Error('not a picture');
+      await fs.promises.mkdir(iconDir(), { recursive: true });
+      const part = file + '.' + process.pid + '.part';
+      await fs.promises.writeFile(part, b);
+      await fs.promises.rename(part, file);
+      return b;
+    }).finally(() => iconJobs.delete(key));
+    iconJobs.set(key, job);
+  }
+  try {
+    return new Response(await job, { headers });
+  } catch (e) {
+    iconMissing.set(key, Date.now());
+    return new Response('', { status: 404 });
+  }
+}
 
 // ---- automatic updates from the latest GitHub release ----
 // Checks releases/latest, downloads PoE2-Flip-Desk-Setup-X.Y.Z.exe, verifies it against the
@@ -243,6 +317,9 @@ app.on('second-instance', () => {
     win.focus();
   }
 });
-app.whenReady().then(createWindow);
+app.whenReady().then(() => {
+  protocol.handle('pfd-icon', iconResponse);
+  createWindow();
+});
 app.on('will-quit', () => globalShortcut.unregisterAll());
 app.on('window-all-closed', () => app.quit());

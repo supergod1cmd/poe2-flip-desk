@@ -137,7 +137,7 @@ async function scannerStart(ask) {
     await d.fs.mkdir(SC.dir + '\\captures', { recursive: true });
     await d.fs.writeFile(SC.dir + '\\scanner.ps1', PS1.replace(/\r?\n/g, '\r\n'), 'utf8');
     await loadBackup();
-    iconsLoad();
+    d.fs.rm(SC.dir + '\\icons.json').catch(() => {}); // pictures saved by versions before 1.0.4; the app's own cache replaces them
   } catch (e) {
     SC.err = 'Could not set up the scanner folder: ' + e.message;
     renderLiveBar();
@@ -228,7 +228,6 @@ function onWorker(m) {
     SC.hello = m;
     SC.restarts = 0;
     if (sbOn()) setTimeout(() => sharePoll(), 800);
-    if (!HAS_SPRITE) setTimeout(() => iconsEnsure(), 1500);
     if (!m.ocr)
       SC.err =
         'Windows text recognition is not available (' +

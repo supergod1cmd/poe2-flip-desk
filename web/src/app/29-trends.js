@@ -8,7 +8,7 @@ const trItem = id => {
   const own = st.items.find(i => normName(i.name) === normName(nm));
   if (own) return own;
   const x = TR.db && TR.db.items[id];
-  return { name: nm, icon: x && ICONS[slug(nm)] ? 'n:' + slug(nm) : '' };
+  return { id: slug(nm), name: nm, img: x ? iconPathOf(x.i) : '' };
 };
 const trPct = lg =>
   isFinite(lg)

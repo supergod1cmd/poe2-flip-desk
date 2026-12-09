@@ -231,8 +231,7 @@ function routeLine(r, it) {
     ? `Orders in ${A}: buy low, sell high`
     : `Order to buy with ${A} → order to sell for ${B} → back to ${A}`;
 }
-const BI = k =>
-  item(BID[k]) || { name: BNAME[k], icon: 's:' + (k === 'c' ? 'chaos' : k === 'div' ? 'divine' : 'ex') };
+const BI = k => item(BID[k]) || { id: BID[k], name: BNAME[k] };
 function chainHTML(r, it, z) {
   z = z || 18;
   const c = r.ch;
