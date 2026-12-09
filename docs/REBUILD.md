@@ -44,8 +44,13 @@ web/, desktop/  the 1.0.x app, kept until 1.1.0 reaches parity (used for side-by
 
 ## Progress
 
-- [ ] M0 scaffold (workspace, Tauri skeleton, Svelte shell, CI)
-- [ ] M1 core ported with tests; parity vs 1.0.5 on real data (local only)
+- [x] M0 scaffold (workspace, Tauri skeleton, Svelte shell, CI)
+- [x] M1 core ported with tests; parity vs 1.0.5 on real data (local only)
+  - identical to 1.0.5: prices, recipes (+plans), reforge (+confidence), gems, Live routes, market making
+    (made-up desks, ~20k values); Trends + Links (real poe2scout history, 17k values); OCR parsing on 43 real
+    captures (5k values); digit reader on real capture pixels. The comparison tools live outside the repo.
+  - UI-side logic still to port with the screens: 21 live screen, 31 reading areas, 32 live actions,
+    33 data tab, 34 modal/editor, 36 looks, 38 events
 - [ ] M2 Rust backend
 - [ ] M3 screens
 - [ ] M4 installer + updates (1.0.x updater compatible: PoE2-Flip-Desk-Setup-X.Y.Z.exe + .sha256, /S, --force-run; removes the Electron install)

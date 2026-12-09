@@ -12,3 +12,6 @@ export * from './routes.ts';
 export * from './marketMaking.ts';
 export * from './trends.ts';
 export * from './reading/index.ts';
+export * from './icons.ts';
+export * from './ninja.ts';
+export * from './sharing.ts';

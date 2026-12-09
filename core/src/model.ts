@@ -104,6 +104,6 @@ export interface State {
   showUnp: boolean;
   gems: any;
   share: { me: string; seen: Record<string, unknown>; who: Record<string, unknown>; [k: string]: unknown };
-  online: { url?: string; key?: string; [k: string]: unknown };
+  online: { url?: string; key?: string; last?: number; out?: any[]; off?: boolean; [k: string]: unknown };
   [k: string]: any;
 }
