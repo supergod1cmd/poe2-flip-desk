@@ -97,3 +97,11 @@ export const ago = (t: number | undefined, now = Date.now()): string => {
 };
 /** Same without " ago": "12s", "5m". */
 export const age = (t: number | undefined, now = Date.now()): string => ago(t, now).replace(' ago', '');
+/** Currency names compared loosely: lower case, curly quotes straightened, other marks dropped. */
+export const normName = (s: unknown): string =>
+  String(s)
+    .toLowerCase()
+    .replace(/[’`]/g, "'")
+    .replace(/[^a-z0-9' ]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
