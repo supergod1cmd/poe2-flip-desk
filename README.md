@@ -90,6 +90,8 @@ powershell -ExecutionPolicy Bypass -File desktop\build.ps1
 - **Every push to `main` and every pull request:** the tests (see below) on Linux, then a Windows build. The installer can be downloaded from the run's **Artifacts** for 14 days.
 - **A version tag `vX.Y.Z`:** the same, and then the installer and its SHA-256 checksum are published as a GitHub release with notes generated from the commits. Installed apps pick it up automatically; the updater only installs releases that have the checksum file, so always release through this pipeline.
 
+[`.github/workflows/icons.yml`](.github/workflows/icons.yml) runs every Monday (or by hand from the **Actions** tab) and commits an updated picture list when new items appear (see [Item pictures](#item-pictures)).
+
 To release a new version, either:
 
 - on GitHub: **Releases → Draft a new release → Choose a tag →** type e.g. `v1.0.2` → **Create new tag → Publish release**. The installer is attached about 10–15 minutes later; or
@@ -99,7 +101,7 @@ The tag sets the version shown in the app and the installer; `desktop/package.js
 
 ## How it's put together
 
-The app is one web page (it also runs as an installed Claude artifact) wrapped in a small Electron shell. The page's source is split into files and stitched back into a single HTML file by `web/build.mjs`, in the order listed in `web/src/manifest.json`. The files share one scope, so a function in one file can use any other.
+The app is one web page wrapped in a small Electron shell; it needs the shell for screen reading, the data folder and item pictures. The page's source is split into files and stitched back into a single HTML file by `web/build.mjs`, in the order listed in `web/src/manifest.json`. The files share one scope, so a function in one file can use any other.
 
 ```
 web/
@@ -109,6 +111,7 @@ web/
     page.html            the outer page; markers show where the parts go
     manifest.json        build order
     scanner.ps1          the Windows screen reader (OCR); the app writes it to disk and runs it
+    data/icon-urls.json  item id -> picture address on GGG's image server (see Item pictures)
     css/                 the stylesheet: base, header, icons, tables, reforge, modal, looks
     template/            the screens, one file per tab
     app/                 the app, one file per feature, e.g.
@@ -123,7 +126,21 @@ desktop/
   installer.nsi          per-user NSIS installer
   build.ps1, build.sh    the whole installer build (Windows / Linux, macOS)
   test/                  the tests
+tools/update-icons.mjs   refreshes web/src/data/icon-urls.json from poe2scout and poe.ninja
 ```
+
+### Item pictures
+
+No game artwork is kept in this repository or built into the installer. The build includes only a list of addresses, `web/src/data/icon-urls.json`, which maps each item id to its picture on GGG's image server (`web.poecdn.com/gen/image/...`).
+
+The page asks for a picture as `pfd-icon://cdn/gen/image/...`. The Electron shell (`desktop/main.js`) answers:
+
+1. from its cache on disk (`%APPDATA%\PoE2 Flip Desk\icon-cache`) if it has the picture, so a picture is downloaded once per computer and works offline afterwards;
+2. otherwise by fetching it from `web.poecdn.com` (at most 6 at a time), checking that it is a PNG or WebP under 2 MB, and saving it.
+
+Only paths under `/gen/image/` on that one server are accepted. A picture that can't be loaded shows the item's first letter instead and isn't asked for again for 30 minutes. Items that appear after a release (new league, new items on poe.ninja) bring their picture address with them at runtime; the weekly `icons.yml` job adds them to the built-in list. You can still give any item your own picture in its editor (upload or paste); that one is stored with the item.
+
+To refresh the list by hand: `node tools/update-icons.mjs` (or `--from-trends path/to/trends.json` to read a saved poe2scout export).
 
 ### Tests
 
@@ -137,7 +154,7 @@ npm test
 
 - `smoke.js`: the app starts, the helper answers, the hotkey registers, no errors.
 - `update-test.js`: the updater against a local stand-in for GitHub; a good download is installed, a tampered one refused.
-- `icons.test.js`: without the built-in icon sprite, the base orbs, catalysts etc. get downloaded pictures.
+- `icons.test.js`: item pictures through the shell's cache, against a local stand-in for the image server: the header's price squares show their pictures, each picture is downloaded once and saved, everything still shows with the server gone, missing pictures fall back to a letter, and addresses outside the picture folder are refused.
 - `maths.test.js`: prices of the base currencies, recipe margins, reforge odds and bench value, market-making order sizes, the 90% / 95% gem numbers (checked against an independent simulation) and the clean-start cut-off for shared readings.
 
 ### Code style
@@ -154,7 +171,7 @@ JavaScript and CSS are formatted with [Prettier](https://prettier.io) (`.prettie
 
 Music: a Hava Nagila recording (`web/assets/hava-nagila.mp3`) included under a licence that permits redistribution.
 
-Item names and icons belong to Grinding Gear Games.
+Item names and pictures belong to Grinding Gear Games. Pictures are loaded from GGG's image server when the app shows them and cached on your computer; none are included here.
 
 ## License
 

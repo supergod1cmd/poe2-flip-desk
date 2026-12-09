@@ -44,16 +44,10 @@ function picker() {
 function itemEditor(id) {
   const it = id ? item(id) : blankItem({ id: '', name: '', group: 'Custom', custom: true });
   const tmp = JSON.parse(JSON.stringify(it));
-  const iconGrid = () =>
-    KEYS.map(
-      k =>
-        `<button data-act="setIc" data-k="s:${k}" class="${tmp.icon === 's:' + k ? 'on' : ''}" title="${esc(k)}">${icon({ icon: 's:' + k, name: '' }, 34)}</button>`
-    ).join('');
   openModal(`<div class="hd"><h2>${id ? 'Edit item' : 'New item'}</h2><button class="x" data-act="close" aria-label="Close">×</button></div>
   <div class="form"><label>Name<input id="eName" value="${esc(tmp.name)}" placeholder="e.g. Greater Essence of Haste"></label><label>Group<select id="eGroup">${GROUPS.map(g => `<option ${tmp.group === g ? 'selected' : ''}>${esc(g)}</option>`).join('')}</select></label>
   <label>Gold fee to receive 1<input id="eGold" value="${esc(tmp.g || '')}" inputmode="numeric" placeholder="from poe2db"></label><label>Tier badge<select id="eBadge"><option value="" ${!tmp.badge ? 'selected' : ''}>none</option><option value="G" ${tmp.badge === 'G' ? 'selected' : ''}>G — Greater</option><option value="P" ${tmp.badge === 'P' ? 'selected' : ''}>P — Perfect</option></select></label></div>
-  <div style="display:flex;gap:12px;align-items:center;margin:14px 0 6px"><span id="ePrev">${icon(tmp, 44)}</span><span class="small mute">Pick an icon, upload a picture, or paste a screenshot crop (Ctrl+V) into the box.</span></div>
-  <div class="icons" id="eIcons">${iconGrid()}</div>
+  <div style="display:flex;gap:12px;align-items:center;margin:14px 0 6px"><span id="ePrev">${icon(tmp, 44)}</span><span class="small mute">Items get their picture from the game automatically. To use your own, upload a picture or paste a screenshot crop (Ctrl+V) into the box.</span></div>
   <div class="drop" id="eDrop" tabindex="0" style="margin-top:8px">Paste or drop an image here, or <label style="color:var(--gold);cursor:pointer;text-decoration:underline">choose a file<input type="file" accept="image/*" id="eFile" hidden></label></div>
   <div class="bar" style="margin-top:16px">${id ? '<button class="btn danger" data-act="delItem">Delete item</button>' : ''}<span class="sp"></span><button class="btn" data-act="close">Cancel</button><button class="btn pri" data-act="saveItem">Save</button></div>`);
   const prev = () => {
@@ -80,7 +74,6 @@ function itemEditor(id) {
         if (!u.startsWith('data:image/webp')) u = c.toDataURL('image/png');
         tmp.icon = u;
         prev();
-        $$('#eIcons button').forEach(b => b.classList.remove('on'));
       };
       im.src = rd.result;
     };

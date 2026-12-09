@@ -26,7 +26,6 @@ st.open = st.open || {};
         blankItem({
           id,
           name: c.name,
-          icon: c.icon,
           badge: c.badge,
           group: c.group,
           g: GOLD[c.name] !== undefined ? String(GOLD[c.name]) : ''
@@ -38,6 +37,11 @@ st.open = st.open || {};
     if (!ph.has(x.id)) st.pools.push(x);
   });
 }
+// Pictures now come from the game's image server by item id. Older saves named pictures in a
+// built-in sprite ('s:ex') or the old download cache ('n:id'); only your own uploaded pictures stay.
+st.items.forEach(i => {
+  if (i.icon && !/^data:image\//.test(i.icon)) delete i.icon;
+});
 st.pools = st.pools.filter(x => x.id !== 'gess');
 if (st.pool === 'gess') st.pool = 'cat';
 if (!st.oddsV3) {

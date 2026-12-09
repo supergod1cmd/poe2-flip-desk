@@ -270,11 +270,6 @@ root.addEventListener('click', e => {
     newItem: () => itemEditor(null),
     editItem: () => itemEditor(id),
     close: closeModal,
-    setIc: () => {
-      editCtx.tmp.icon = a.dataset.k;
-      $$('#eIcons button').forEach(b => b.classList.toggle('on', b === a));
-      editCtx.prev();
-    },
     saveItem: () => {
       const t = editCtx.tmp;
       t.name = $('#eName').value.trim();
@@ -677,7 +672,9 @@ window.__fd = {
   },
   // for the tests in desktop/test/
   icon,
-  ICONS_HAS_SPRITE: HAS_SPRITE,
+  iconAddr,
+  ICON_URLS,
+  renderPrices,
   each,
   conv,
   gemConf,
@@ -729,7 +726,6 @@ window.__fd = {
   recCalc,
   itemSearch,
   catSync,
-  ICONS,
   refConf,
   refGold,
   poolCalc,

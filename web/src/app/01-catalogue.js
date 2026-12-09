@@ -127,19 +127,9 @@ const SOUL = [
   ['Cholotl', 1000],
   ['Zantipi', 1000]
 ];
-const KEYS =
-  'ex,chaos,divine,mirror,trans,aug,regal,alch,chance,annul,vaal,fract,artif,jew1,jew2,jew3,glass,gcp,scrap,whet,etch,wis,hine'
-    .split(',')
-    .concat(
-      CATS.map(c => 'c' + c[0]),
-      CATS.map(c => 'r' + c[0]),
-      EMO.map((e, i) => 'e' + (i + 1)),
-      ESS.flatMap(e => ETIER.map(t => 'es' + e[0] + t[0])),
-      WOMB.map(w => 'w' + w),
-      SOUL.map(x => 'sc' + x[0])
-    );
 const CAT = [];
-const add = (name, icon, badge, group) => CAT.push({ name, icon: 's:' + icon, badge: badge || '', group });
+// the second argument once named a picture in a built-in sprite; pictures now come from ICON_URLS
+const add = (name, _oldIcon, badge, group) => CAT.push({ name, badge: badge || '', group });
 [
   ['Orb of Transmutation', 'trans'],
   ['Orb of Augmentation', 'aug'],
@@ -714,7 +704,6 @@ function defaults() {
     blankItem({
       id: slug(c.name),
       name: c.name,
-      icon: c.icon,
       badge: c.badge,
       group: c.group,
       g: GOLD[c.name] !== undefined ? String(GOLD[c.name]) : ''

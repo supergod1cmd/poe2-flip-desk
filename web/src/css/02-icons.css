@@ -14,11 +14,8 @@
   border-radius: 6px;
   object-fit: contain;
 }
-.ic.s {
-  background-image: url(data:image/webp;base64,__SPRITE__);
-  background-repeat: no-repeat;
-  background-size: calc(var(--z) * 12) calc(var(--z) * 13);
-  background-position: calc(var(--i) * var(--z) * -1) calc(var(--j) * var(--z) * -1);
+.ic[hidden] {
+  display: none;
 }
 .ic.l {
   background: var(--icbg);

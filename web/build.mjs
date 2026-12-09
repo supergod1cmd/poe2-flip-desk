@@ -10,11 +10,11 @@
 //   template/*.html the screens (one file per tab)
 //   app/*.js        the app, one file per feature; they share one block scope, in this order
 //   scanner.ps1     the Windows screen reader the app writes to disk and runs (inserted as PS1)
+//   data/icon-urls.json  item id -> picture address on the game's image server (inserted as ICON_URLS;
+//                   refreshed by tools/update-icons.mjs). The desktop app fetches and caches the pictures.
 //
 // Assets:
 //   web/assets/hava-nagila.mp3  music for the Jewish look (web/local/song.b64 overrides it)
-//   web/local/sprite.b64        optional, not in the repo: base64 WebP sprite of the 12 base
-//                               currency icons. Without it the app shows icons downloaded at runtime.
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -32,6 +32,10 @@ export function assemble() {
     if (!app.includes('__PS1__')) throw new Error('app/*.js has no __PS1__ placeholder for scanner.ps1');
     app = app.replace('__PS1__', () => JSON.stringify(read(src('scanner.ps1'))));
   }
+  if (app.split('__ICON_URLS__').length !== 2)
+    throw new Error('app/*.js must contain __ICON_URLS__ exactly once');
+  const icons = JSON.parse(read(src('data', 'icon-urls.json')));
+  app = app.replace('__ICON_URLS__', () => JSON.stringify({ icons: icons.icons }).replace(/</g, '\\u003c'));
   const page = read(src('page.html'));
   for (const m of ['/*@CSS@*/', '<!--@TEMPLATE@-->', '/*@APP@*/']) {
     if (page.split(m).length !== 2) throw new Error('page.html must contain ' + m + ' exactly once');
@@ -44,15 +48,11 @@ export function assemble() {
 
 export function build() {
   const html = assemble();
-  const sprite = opt(path.join(here, 'local', 'sprite.b64'));
   let song = opt(path.join(here, 'local', 'song.b64'));
   const mp3 = path.join(here, 'assets', 'hava-nagila.mp3');
   if (!song && fs.existsSync(mp3)) song = fs.readFileSync(mp3).toString('base64');
-  const out = html
-    .replace('__HAS_SPRITE__', sprite ? 'true' : 'false')
-    .replace('__SPRITE__', () => sprite)
-    .replace('__SONG__', () => song);
-  return { html, out, sprite: !!sprite, song: !!song };
+  const out = html.replace('__SONG__', () => song);
+  return { html, out, song: !!song };
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
@@ -60,7 +60,5 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   fs.mkdirSync(path.join(here, 'dist'), { recursive: true });
   fs.writeFileSync(path.join(here, 'dist', 'index.html'), r.out);
   if (process.argv.includes('--source')) fs.writeFileSync(path.join(here, 'dist', 'source.html'), r.html);
-  console.log(
-    `web/dist/index.html ${r.out.length} bytes${r.sprite ? ' (with sprite)' : ''}${r.song ? ' (with song)' : ''}`
-  );
+  console.log(`web/dist/index.html ${r.out.length} bytes${r.song ? ' (with song)' : ''}`);
 }
