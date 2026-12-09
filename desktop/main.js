@@ -89,7 +89,7 @@ async function updCheck() {
     const r = await net.fetch(api, { headers: Object.assign({ Accept: 'application/vnd.github+json' }, UA()) });
     if (!r.ok) throw new Error('GitHub answered ' + r.status);
     const j = await r.json();
-    const v = String(j.tag_name || '').replace(/^v/, '');
+    const v = String(j.tag_name || '').replace(/^v\.?/i, '');
     UPD.url = String(j.html_url || '');
     if (!/^\d+\.\d+\.\d+$/.test(v) || !newer(v, app.getVersion())) { UPD.state = 'current'; UPD.version = v; updSend(); return updPublic(); }
     const assets = Array.isArray(j.assets) ? j.assets : [];

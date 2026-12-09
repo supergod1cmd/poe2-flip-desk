@@ -38,7 +38,7 @@ if (-not (Get-Command node -ErrorAction SilentlyContinue)) {
 $py = Find-Python
 $nsis = Find-Makensis
 if (-not $Version) { $Version = (Get-Content package.json -Raw | ConvertFrom-Json).version }
-$Version = $Version.TrimStart('v')
+$Version = $Version -replace '^[vV]\.?', ''
 if ($Version -notmatch '^\d+\.\d+\.\d+$') { throw "Version must look like 1.2.3 (got '$Version')" }
 Write-Host "Building PoE2 Flip Desk $Version" -ForegroundColor Green
 

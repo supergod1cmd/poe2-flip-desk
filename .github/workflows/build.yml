@@ -75,7 +75,7 @@ jobs:
         id: ver
         shell: pwsh
         run: |
-          if ($env:GITHUB_REF -like 'refs/tags/v*') { $v = $env:GITHUB_REF_NAME.TrimStart('v') }
+          if ($env:GITHUB_REF -like 'refs/tags/v*') { $v = $env:GITHUB_REF_NAME -replace '^[vV]\.?', '' }
           else { $v = (Get-Content desktop/package.json -Raw | ConvertFrom-Json).version }
           if ($v -notmatch '^\d+\.\d+\.\d+$') { throw "Tag must look like v1.2.3 (got '$v')" }
           "version=$v" >> $env:GITHUB_OUTPUT
