@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-scan-notes-save"
+description = "Enables the scan_notes_save command without any pre-configured scope."
+commands.allow = ["scan_notes_save"]
+
+[[permission]]
+identifier = "deny-scan-notes-save"
+description = "Denies the scan_notes_save command without any pre-configured scope."
+commands.deny = ["scan_notes_save"]

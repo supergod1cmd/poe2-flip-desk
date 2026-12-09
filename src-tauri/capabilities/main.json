@@ -2,6 +2,30 @@
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "main",
   "description": "The app window may call PoE2 Flip Desk's own commands and listen to its events. Nothing else: no files, no shell, no other windows.",
-  "windows": ["main"],
-  "permissions": ["core:event:allow-listen", "core:event:allow-unlisten", "allow-app-info"]
+  "windows": [
+    "main"
+  ],
+  "permissions": [
+    "core:event:allow-listen",
+    "core:event:allow-unlisten",
+    "allow-app-info",
+    "allow-state-load",
+    "allow-state-save",
+    "allow-cache-get",
+    "allow-cache-put",
+    "allow-readings-add",
+    "allow-readings-list",
+    "allow-fetch",
+    "allow-supabase",
+    "allow-reader-hello",
+    "allow-scan-capture",
+    "allow-scan-ocr",
+    "allow-scan-pixels",
+    "allow-scan-png",
+    "allow-scan-notes-save",
+    "allow-scan-notes",
+    "allow-hotkey-set",
+    "allow-open-link",
+    "allow-open-captures"
+  ]
 }

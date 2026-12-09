@@ -32,7 +32,9 @@ jobs:
         run: npm run check -w ui && npm run build -w ui
       - name: Rust
         working-directory: src-tauri
-        run: cargo test --locked
+        run: |
+          cargo clippy --locked --all-targets -- -D warnings
+          cargo test --locked
 
   windows:
     name: Windows build
@@ -44,9 +46,11 @@ jobs:
         with:
           node-version: 22
       - run: npm ci
-      - name: Rust tests (Windows parts included)
+      - name: Rust tests (Windows parts included: capture and text recognition)
         working-directory: src-tauri
-        run: cargo test --locked
+        run: |
+          cargo clippy --locked --all-targets -- -D warnings
+          cargo test --locked -- --nocapture
       - name: Build the app and installer
         run: npx tauri build
       - uses: actions/upload-artifact@v4
