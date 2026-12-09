@@ -21,7 +21,10 @@ export type Pair = { w: number; h: number; stock: number };
 export type Best = { v: number; via?: Market | 'ref' };
 
 export class Desk {
-  constructor(public st: State) {}
+  st: State;
+  constructor(st: State) {
+    this.st = st;
+  }
 
   item(id: string): Item | undefined {
     return this.st.items.find(i => i.id === id);

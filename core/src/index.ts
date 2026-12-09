@@ -5,3 +5,6 @@ export * from './catalogue.ts';
 export * from './desk.ts';
 export * from './state.ts';
 export * from './gems.ts';
+export * from './flip.ts';
+export * from './recipes.ts';
+export * from './reforge.ts';
