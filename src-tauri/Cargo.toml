@@ -1,0 +1,60 @@
+[package]
+name = "poe2-flip-desk"
+version = "1.1.0"
+description = "PoE2 Flip Desk: a Path of Exile 2 Currency Exchange helper"
+authors = ["supergod1cmd"]
+license = "MIT"
+edition = "2021"
+rust-version = "1.80"
+
+[lib]
+name = "flipdesk_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2.8", features = [] }
+
+[dependencies]
+tauri = { version = "2.13", features = [] }
+tauri-plugin-global-shortcut = "2.4"
+tauri-plugin-updater = "2.14"
+tauri-plugin-single-instance = "2.5"
+tauri-plugin-opener = "2.7"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+rusqlite = { version = "0.43", features = ["bundled"] }
+reqwest = { version = "0.12", default-features = false, features = ["rustls-tls", "gzip"] }
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "fs", "time", "sync", "process", "io-util"] }
+sha1 = "0.10"
+sha2 = "0.10"
+hex = "0.4"
+url = "2"
+image = { version = "0.25", default-features = false, features = ["png"] }
+base64 = "0.22"
+thiserror = "2"
+
+[target.'cfg(windows)'.dependencies]
+windows = { version = "0.61", features = [
+  "Foundation",
+  "Foundation_Collections",
+  "Globalization",
+  "Graphics_Imaging",
+  "Media_Ocr",
+  "Storage_Streams",
+  "Win32_Foundation",
+  "Win32_Graphics_Gdi",
+  "Win32_UI_WindowsAndMessaging",
+  "Win32_UI_HiDpi",
+  "Win32_System_Threading",
+  "Win32_System_ProcessStatus",
+  "Win32_System_WinRT"
+] }
+
+[dev-dependencies]
+tempfile = "3"
+
+[profile.release]
+codegen-units = 1
+lto = true
+opt-level = "s"
+strip = true

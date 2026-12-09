@@ -1,0 +1,26 @@
+{
+  "name": "poe2-flip-desk",
+  "private": true,
+  "version": "1.1.0",
+  "description": "PoE2 Flip Desk: a Path of Exile 2 Currency Exchange helper (Tauri 2 + Rust + Svelte)",
+  "license": "MIT",
+  "workspaces": [
+    "core",
+    "ui"
+  ],
+  "scripts": {
+    "test": "npm run test -w core && npm run check -w ui",
+    "dev": "tauri dev",
+    "build": "tauri build",
+    "tauri": "tauri"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "^2.13.0",
+    "prettier": "^3.10.2",
+    "prettier-plugin-svelte": "^4.2.0",
+    "typescript": "~5.9.3"
+  },
+  "engines": {
+    "node": ">=22.12"
+  }
+}

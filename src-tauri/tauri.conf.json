@@ -1,0 +1,60 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "PoE2 Flip Desk",
+  "version": "../package.json",
+  "identifier": "com.codog.poe2flipdesk",
+  "build": {
+    "beforeDevCommand": "npm run dev -w ui",
+    "devUrl": "http://localhost:5173",
+    "beforeBuildCommand": "npm run build -w ui",
+    "frontendDist": "../ui/dist"
+  },
+  "app": {
+    "withGlobalTauri": false,
+    "windows": [
+      {
+        "label": "main",
+        "title": "PoE2 Flip Desk",
+        "width": 1480,
+        "height": 960,
+        "minWidth": 760,
+        "minHeight": 560,
+        "maximized": true,
+        "backgroundColor": "#0d0b09",
+        "dragDropEnabled": false
+      }
+    ],
+    "security": {
+      "csp": {
+        "default-src": "'none'",
+        "script-src": "'self'",
+        "style-src": "'self' 'unsafe-inline'",
+        "font-src": "'self'",
+        "img-src": "'self' data: blob: pfd-icon: http://pfd-icon.localhost",
+        "media-src": "'self' data: blob:",
+        "connect-src": "ipc: http://ipc.localhost",
+        "object-src": "'none'",
+        "frame-src": "'none'",
+        "worker-src": "'self'",
+        "base-uri": "'none'",
+        "form-action": "'none'"
+      },
+      "freezePrototype": true
+    }
+  },
+  "bundle": {
+    "active": true,
+    "targets": ["nsis"],
+    "icon": ["icons/32x32.png", "icons/128x128.png", "icons/128x128@2x.png", "icons/icon.png", "icons/icon.ico"],
+    "publisher": "supergod1cmd",
+    "copyright": "MIT",
+    "category": "Utility",
+    "shortDescription": "Path of Exile 2 Currency Exchange helper",
+    "windows": {
+      "nsis": {
+        "installMode": "currentUser",
+        "displayLanguageSelector": false
+      }
+    }
+  }
+}
