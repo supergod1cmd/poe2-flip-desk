@@ -1,7 +1,34 @@
+<!-- The window: header, rates strip, the current tab, the dialog and toasts. -->
 <script lang="ts">
-  import { appInfo } from './lib/api';
-  let info = $state('');
-  appInfo().then(i => (info = `PoE2 Flip Desk ${i.version}`));
+  import { app } from './lib/app.svelte';
+  import { applySkin } from './lib/looks.svelte';
+  import Header from './parts/Header.svelte';
+  import RatesStrip from './parts/RatesStrip.svelte';
+  import Modal from './parts/Modal.svelte';
+  import Toast from './parts/Toast.svelte';
+  import Data from './views/Data.svelte';
+  import Recipes from './views/Recipes.svelte';
+  import Reforge from './views/Reforge.svelte';
+
+  let err = $state('');
+  app
+    .boot()
+    .then(() => applySkin(false))
+    .catch(e => (err = String(e)));
+  $effect(() => {
+    document.body.dataset.view = app.view;
+  });
 </script>
 
-<main><h1>{info || 'PoE2 Flip Desk'}</h1></main>
+<div id="root">
+  {#if err}<main><p class="neg">PoE2 Flip Desk could not start: {err}</p></main>
+  {:else if app.ready}
+    <Header />
+    <RatesStrip />
+    <main>
+      {#if app.view === 'data'}<Data />{:else if app.view === 'recipes'}<Recipes />{:else if app.view === 'reforge'}<Reforge />{:else}<section class="view"><p class="small mute">This tab is being rebuilt.</p></section>{/if}
+    </main>
+    <Modal />
+    <Toast />
+  {/if}
+</div>

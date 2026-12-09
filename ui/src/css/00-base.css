@@ -1,0 +1,357 @@
+/*
+VOICE: a trader's ledger inside Wraeclast — terse, numeric, confident.
+IDEA: the in-game Currency Exchange window + a reforging bench, as one desk.
+PICTURE: the winning loop drawn as orbs and arrows; the bench drawn as 3 → 1 with an odds bar.
+COLOUR and TYPE: PoE night stone, aged gold trim, jade profit / ember loss; Alegreya SC titles, Inter tabular figures.
+LAYOUT: sticky rate strip, tabs, one wide working table per tab, details unfold under rows.
+*/
+:root {
+  color-scheme: dark;
+  --bg: #0d0b09;
+  --band: #15110d;
+  --panel: #1b1611;
+  --panel2: #231d16;
+  --line: #3b3024;
+  --line2: #2a221a;
+  --ink: #ece4d3;
+  --mute: #ab9f89;
+  --dim: #7f735f;
+  --gold: #d6b066;
+  --goldd: #9b7a3c;
+  --pos: #86c98f;
+  --neg: #ec7a63;
+  --magic: #9aa6ff;
+  --in: #100d0a;
+  --warn: #e9c27a;
+  --warnb: #6d5426;
+  --okb: #2f5a37;
+  --sel: #2b2216;
+  --ph: #5f5547;
+  --top1: #17120d;
+  --top2: #120e0a;
+  --ratesbg: #120e0aee;
+  --glow1: #2a1f12;
+  --glow2: #1d1610;
+  --pri1: #b8924a;
+  --pri2: #8a6a2f;
+  --prib: #c9a45c;
+  --prink: #1a1208;
+  --icbg: #2b2318;
+  --bdbg: #2a2014;
+  --pbg: #3a1d0f;
+  --pb: #c46a2b;
+  --pink: #ffb070;
+  --infocus: #221b13;
+  --j1: #d8b15f;
+  --j2: #8d6c31;
+  --cheap: #5b4c37;
+  --xbg: #2a1a14;
+  --exp: #c8a257;
+  --rest: #3a3024;
+  --anv: #221a10;
+  --dok: #2d2414;
+  --dor: #1f1a14;
+  --histc: #5a4a30;
+  --histl: #7a3a2c;
+  --posg: #86c98f22;
+  --goldg: #d6b06640;
+  --magb: #3b4170;
+  --hov: #17120e;
+  --nsh: rgba(214, 176, 102, 0.1);
+  --wick: #8a7656;
+  --vbar: #5a4a33;
+  --l1: #8fa8c9;
+  --l2: #b48fc9;
+  --l3: #c9a48f;
+  --l4: #8fc9a8;
+  --l5: #c98f9f;
+  --hl: #ffffff;
+}
+:root[data-skin='light'] {
+  color-scheme: light;
+  --bg: #f5efe3;
+  --band: #ece3d2;
+  --panel: #fffcf6;
+  --panel2: #f4ecdd;
+  --line: #d3c3a6;
+  --line2: #e5dac6;
+  --ink: #2b2116;
+  --mute: #5f5240;
+  --dim: #857659;
+  --gold: #8f620f;
+  --goldd: #c0954a;
+  --pos: #23803b;
+  --neg: #bf3b22;
+  --magic: #4351c4;
+  --in: #fffefa;
+  --warn: #a35f00;
+  --warnb: #e0b46a;
+  --okb: #8fcf9b;
+  --sel: #f1e2c2;
+  --ph: #a59a86;
+  --top1: #fbf6ec;
+  --top2: #f3ebdc;
+  --ratesbg: #f3ebdcee;
+  --glow1: #f3e3c2;
+  --glow2: #efe6d6;
+  --pri1: #e2bb6c;
+  --pri2: #c0913a;
+  --prib: #a8792a;
+  --prink: #2a1a04;
+  --icbg: #efe3cb;
+  --bdbg: #f6ead2;
+  --pbg: #ffe6d1;
+  --pb: #d07a3a;
+  --pink: #9a4a10;
+  --infocus: #fff7e6;
+  --j1: #d8b15f;
+  --j2: #b08a3e;
+  --cheap: #cdbb9b;
+  --xbg: #f8dcd4;
+  --exp: #c8a257;
+  --rest: #e2d6bf;
+  --anv: #f7ecd6;
+  --dok: #f4e6c8;
+  --dor: #efe8dc;
+  --histc: #c9b48c;
+  --histl: #d98c7a;
+  --posg: #23803b22;
+  --goldg: #8f620f40;
+  --magb: #aab2ee;
+  --hov: #f3ead9;
+  --nsh: rgba(143, 98, 15, 0.1);
+  --wick: #a8916a;
+  --vbar: #cdb894;
+  --l1: #3d6fb0;
+  --l2: #8a4fb3;
+  --l3: #b06a3d;
+  --l4: #2f9a6a;
+  --l5: #b0476a;
+  --hl: #000000;
+}
+:root[data-skin='jew'] {
+  color-scheme: light;
+  --bg: #eef4ff;
+  --band: #e0ebff;
+  --panel: #ffffff;
+  --panel2: #f1f6ff;
+  --line: #3d6be0;
+  --line2: #c4d5f7;
+  --ink: #0a1d57;
+  --mute: #2d4a8c;
+  --dim: #5670a8;
+  --gold: #a8780a;
+  --goldd: #e2b313;
+  --pos: #0b8740;
+  --neg: #cf1f3a;
+  --magic: #6a3fd2;
+  --in: #ffffff;
+  --warn: #b06400;
+  --warnb: #f0c060;
+  --okb: #7fd09e;
+  --sel: #fff3c4;
+  --ph: #8fa3cf;
+  --top1: #ffffff;
+  --top2: #eaf1ff;
+  --ratesbg: #ffffffee;
+  --glow1: transparent;
+  --glow2: transparent;
+  --pri1: #fff1a8;
+  --pri2: #d9a514;
+  --prib: #a8780a;
+  --prink: #3a2700;
+  --icbg: #e8f0ff;
+  --bdbg: #fff6d6;
+  --pbg: #ffe9d6;
+  --pb: #e07b2c;
+  --pink: #8a3a00;
+  --infocus: #fffbe6;
+  --j1: #ffd84a;
+  --j2: #d4a017;
+  --cheap: #a9bde8;
+  --xbg: #ffe0e5;
+  --exp: #e2b313;
+  --rest: #d6e2fb;
+  --anv: #fff6d6;
+  --dok: #fff3c4;
+  --dor: #eef3fd;
+  --histc: #8fb0f0;
+  --histl: #f08a9a;
+  --posg: #0b874022;
+  --goldg: #e2b31366;
+  --magb: #b9a6f0;
+  --hov: #fff8dc;
+  --nsh: rgba(226, 179, 19, 0.18);
+  --wick: #7f99d6;
+  --vbar: #a9bde8;
+  --l1: #0038b8;
+  --l2: #b8860b;
+  --l3: #7a3fc9;
+  --l4: #0b8740;
+  --l5: #cf1f3a;
+  --hl: #0038b8;
+}
+:root[data-theme='light'],
+:root[data-theme='dark'] {
+  color-scheme: dark;
+}
+:root[data-skin='light'],
+:root[data-skin='jew'] {
+  color-scheme: light;
+}
+* {
+  box-sizing: border-box;
+  min-width: 0;
+}
+[hidden] {
+  display: none !important;
+}
+html {
+  scroll-padding-top: 120px;
+}
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--ink);
+  font:
+    16px/1.5 Inter,
+    system-ui,
+    sans-serif;
+  overflow-x: clip;
+  font-variant-numeric: tabular-nums;
+}
+body::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(1200px 500px at 15% -10%, var(--glow1) 0, transparent 60%),
+    radial-gradient(900px 500px at 110% 10%, var(--glow2) 0, transparent 55%);
+  z-index: -1;
+}
+h1,
+h2,
+h3 {
+  font-family: 'Alegreya SC', Georgia, serif;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+  line-height: 1.08;
+  margin: 0;
+  text-wrap: balance;
+}
+h1 {
+  font-size: clamp(26px, 3.4vw, 40px);
+  color: var(--gold);
+}
+h2 {
+  font-size: clamp(22px, 2.6vw, 30px);
+}
+h3 {
+  font-size: 19px;
+}
+a {
+  color: var(--gold);
+}
+p {
+  margin: 0.4em 0;
+}
+.mute {
+  color: var(--mute);
+}
+.dim {
+  color: var(--dim);
+}
+.pos {
+  color: var(--pos);
+}
+.neg {
+  color: var(--neg);
+}
+.gold {
+  color: var(--gold);
+}
+.small {
+  font-size: 13px;
+}
+button,
+select,
+input,
+textarea {
+  font: inherit;
+  color: inherit;
+}
+button {
+  cursor: pointer;
+}
+.btn {
+  min-height: 40px;
+  padding: 8px 14px;
+  border-radius: 8px;
+  border: 1px solid var(--line);
+  background: var(--panel2);
+  color: var(--ink);
+  font-weight: 600;
+  font-size: 14px;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  white-space: nowrap;
+}
+.btn:hover {
+  border-color: var(--goldd);
+}
+.btn.pri {
+  background: linear-gradient(var(--pri1), var(--pri2));
+  border-color: var(--prib);
+  color: var(--prink);
+}
+.btn.ghost {
+  background: transparent;
+}
+.btn.sm {
+  min-height: 32px;
+  padding: 4px 10px;
+  font-size: 13px;
+}
+.btn.danger {
+  color: var(--neg);
+}
+.btn[aria-pressed='true'] {
+  border-color: var(--gold);
+  color: var(--gold);
+  background: var(--sel);
+}
+:focus-visible {
+  outline: 2px solid var(--gold);
+  outline-offset: 2px;
+}
+input[type='text'],
+input:not([type]),
+input[type='number'],
+select,
+textarea {
+  background: var(--in);
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  padding: 7px 9px;
+  font-size: 16px;
+  min-height: 40px;
+  width: 100%;
+}
+input:focus,
+select:focus,
+textarea:focus {
+  border-color: var(--gold);
+  outline: none;
+}
+input::placeholder {
+  color: var(--ph);
+}
+textarea {
+  min-height: 140px;
+  font:
+    13px/1.4 ui-monospace,
+    Menlo,
+    monospace;
+}

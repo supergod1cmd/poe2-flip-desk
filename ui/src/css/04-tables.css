@@ -1,0 +1,350 @@
+/* tables */
+.scroll {
+  overflow-x: auto;
+}
+table {
+  border-collapse: collapse;
+  width: 100%;
+  font-size: 14px;
+}
+th {
+  font-weight: 600;
+  color: var(--mute);
+  text-align: left;
+  font-size: 12.5px;
+  padding: 8px;
+  border-bottom: 1px solid var(--line);
+  white-space: nowrap;
+}
+td {
+  padding: 8px;
+  border-bottom: 1px solid var(--line2);
+  vertical-align: middle;
+}
+td.n,
+th.n {
+  text-align: right;
+  white-space: nowrap;
+}
+tr.det > td {
+  background: var(--band);
+  padding: 12px 14px;
+}
+.it {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.it .nm {
+  font-weight: 600;
+  line-height: 1.2;
+}
+.it .meta {
+  display: flex;
+  gap: 6px;
+  margin-top: 3px;
+  flex-wrap: wrap;
+}
+.pin {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.pin input {
+  width: 96px;
+  text-align: right;
+  min-height: 38px;
+  padding: 6px 8px;
+}
+.pin .u {
+  font-size: 12px;
+  color: var(--dim);
+  white-space: nowrap;
+  min-width: 3.6em;
+}
+.pin + .pin {
+  margin-top: 4px;
+}
+.pin .lab {
+  font-size: 11px;
+  color: var(--dim);
+  width: 2.4em;
+}
+.rx {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  background: var(--in);
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  padding: 3px 7px;
+  width: max-content;
+}
+.rx:focus-within {
+  border-color: var(--gold);
+}
+.rx.scanned {
+  border-color: var(--okb);
+}
+.rx input {
+  width: 64px;
+  min-height: 34px;
+  border: 0;
+  background: transparent;
+  text-align: center;
+  padding: 4px 2px;
+  font-size: 16px;
+  border-radius: 5px;
+}
+.rx input:focus {
+  background: var(--infocus);
+}
+.rx .co {
+  color: var(--gold);
+  font-weight: 700;
+  font-size: 17px;
+}
+.rx .rl {
+  font-size: 11px;
+  color: var(--dim);
+  width: 2.2em;
+}
+.rx + .rx {
+  margin-top: 4px;
+}
+.q {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  white-space: nowrap;
+}
+.meter {
+  margin: 4px 0 16px;
+  border-color: var(--goldd);
+}
+.mt {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr);
+  gap: 22px;
+  align-items: start;
+}
+.verdict {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-top: 6px;
+}
+.verdict .big {
+  flex: none;
+}
+@media (max-width: 600px) {
+  .verdict {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 4px;
+  }
+}
+.verdict .big {
+  font-size: clamp(40px, 6vw, 60px);
+}
+.verdict b {
+  font-size: 20px;
+}
+.verdict.pos .big,
+.verdict.pos b {
+  color: var(--pos);
+}
+.verdict.neg .big,
+.verdict.neg b {
+  color: var(--neg);
+}
+.verdict.warn .big,
+.verdict.warn b {
+  color: var(--warn);
+}
+.cov {
+  position: relative;
+  display: flex;
+  height: 30px;
+  border-radius: 8px;
+  background: var(--top2);
+  border: 1px solid var(--line);
+  margin-top: 22px;
+}
+.cov .j {
+  background: linear-gradient(var(--j1), var(--j2));
+  border-radius: 7px 0 0 7px;
+}
+.cov .c {
+  background: var(--cheap);
+}
+.cov i {
+  position: absolute;
+  top: -6px;
+  bottom: -6px;
+  width: 2px;
+  background: var(--ink);
+}
+.cov i span {
+  position: absolute;
+  top: -18px;
+  left: 50%;
+  transform: translateX(-50%);
+  font:
+    600 11px Inter,
+    sans-serif;
+  color: var(--ink);
+  white-space: nowrap;
+  font-style: normal;
+}
+@media (max-width: 860px) {
+  .mt {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+table.simple {
+  max-width: 520px;
+}
+table.simple th {
+  white-space: normal;
+}
+table.simple td:first-child {
+  white-space: nowrap;
+}
+table.simple tr.tot td {
+  font-weight: 700;
+  border-top: 1px solid var(--line);
+  color: var(--gold);
+}
+.eq {
+  display: grid;
+  gap: 8px;
+}
+.eq > div {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  background: var(--panel2);
+  border: 1px solid var(--line2);
+  border-radius: 10px;
+  padding: 10px 12px;
+}
+.eq b {
+  font-size: 18px;
+}
+.eq .res {
+  border-color: var(--goldd);
+}
+.eq .res b {
+  font-size: 26px;
+}
+.eq small {
+  font-size: 14px;
+  font-weight: 600;
+}
+table.plan {
+  max-width: 760px;
+  background: var(--panel);
+  border-radius: 8px;
+}
+table.plan td,
+table.plan th {
+  padding: 6px 8px;
+}
+.mode {
+  border: 1px dashed var(--line);
+  background: transparent;
+  border-radius: 999px;
+  font-size: 11.5px;
+  padding: 2px 8px;
+  color: var(--mute);
+  min-height: 24px;
+}
+.mode:hover {
+  color: var(--gold);
+  border-color: var(--goldd);
+}
+.x {
+  background: transparent;
+  border: 0;
+  color: var(--dim);
+  font-size: 20px;
+  min-width: 36px;
+  min-height: 36px;
+  border-radius: 8px;
+}
+.x:hover {
+  color: var(--neg);
+  background: var(--xbg);
+}
+.tog {
+  background: transparent;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  min-height: 34px;
+  min-width: 34px;
+  color: var(--mute);
+}
+.margin {
+  font-weight: 700;
+  font-size: 15px;
+  white-space: nowrap;
+}
+.route {
+  font-size: 13px;
+}
+.route b {
+  color: var(--ink);
+}
+#recT td.first {
+  width: 40%;
+  min-width: 260px;
+}
+.matrix {
+  display: grid;
+  grid-template-columns: auto repeat(2, minmax(0, 1fr));
+  gap: 1px;
+  background: var(--line2);
+  border: 1px solid var(--line2);
+  border-radius: 8px;
+  overflow: hidden;
+  max-width: 560px;
+  font-size: 13.5px;
+}
+.matrix > div {
+  background: var(--panel);
+  padding: 8px 10px;
+}
+.matrix .h {
+  color: var(--mute);
+  font-weight: 600;
+  font-size: 12px;
+}
+.matrix .best {
+  outline: 1px solid var(--gold);
+  outline-offset: -1px;
+}
+.prices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 18px;
+  margin-top: 10px;
+}
+.prices .pi {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: var(--panel);
+  border: 1px solid var(--line2);
+  border-radius: 10px;
+  padding: 6px 10px;
+}
+.steps {
+  margin: 6px 0 0;
+  padding-left: 1.2em;
+  font-size: 13.5px;
+  color: var(--mute);
+}
+.steps b {
+  color: var(--ink);
+}
