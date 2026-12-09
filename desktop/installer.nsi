@@ -27,6 +27,7 @@ VIAddVersionKey "CompanyName" "supergod1cmd"
 VIAddVersionKey "LegalCopyright" ""
 
 !include "MUI2.nsh"
+!include "FileFunc.nsh"
 !define MUI_ICON "build-icon.ico"
 !define MUI_UNICON "build-icon.ico"
 !define MUI_ABORTWARNING
@@ -74,6 +75,15 @@ Section "Install"
   WriteRegDWORD HKCU "${UNINSTKEY}" "NoModify" 1
   WriteRegDWORD HKCU "${UNINSTKEY}" "NoRepair" 1
 SectionEnd
+
+; Automatic updates run this installer silently (/S). With --force-run it starts the app again.
+Function .onInstSuccess
+  ${GetParameters} $R0
+  ClearErrors
+  ${GetOptions} $R0 "--force-run" $R1
+  IfErrors +2 0
+    Exec '"$INSTDIR\${EXENAME}"'
+FunctionEnd
 
 Section "Uninstall"
   nsExec::Exec 'taskkill /IM "${EXENAME}" /F'

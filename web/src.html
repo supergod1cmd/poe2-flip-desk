@@ -280,6 +280,7 @@ td.n>span.small{white-space:normal;display:inline-block;max-width:22em;text-alig
 .bcur{display:inline-flex;align-items:center;gap:5px}.bcur.buy b{color:var(--gold)}
 .rpath{margin-top:14px;border-top:1px solid var(--line);padding-top:10px}.rpl{margin:4px 0 0;padding-left:18px}.rpl li{margin:2px 0}.rpl .icw{vertical-align:middle}
 .gcrow{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;margin-top:8px}.gcbox{border:1px solid var(--line2);border-radius:10px;padding:10px 14px;background:var(--panel2)}.gcn{font-size:28px;font-weight:700;color:var(--gold);margin:4px 0}
+.updbar{position:fixed;right:18px;bottom:18px;z-index:60;display:flex;align-items:center;gap:10px;flex-wrap:wrap;max-width:560px;background:var(--panel);border:1px solid var(--gold);border-radius:12px;padding:10px 14px;box-shadow:0 8px 30px rgba(0,0,0,.45)}.updbar[hidden]{display:none}
 .px{display:flex;gap:8px;align-items:stretch;justify-content:flex-end;flex-wrap:wrap}.px:empty{display:none}
 .pxc{background:var(--panel);border:1px solid var(--line2);border-radius:12px;padding:9px 15px;display:grid;gap:3px 16px;align-content:center;font-size:15px;color:var(--mute);box-shadow:0 1px 0 var(--nsh) inset}
 .pxc.a{grid-template-columns:auto auto auto}.pxc.b{grid-template-columns:auto repeat(3,auto)}
@@ -1496,8 +1497,24 @@ function appIcon(){const c=document.createElement('canvas');c.width=c.height=256
 
 function applyInvite(){if(!st.online)st.online={};try{const inv=JSON.parse((document.getElementById('invite')||{}).textContent||'null');if(inv&&inv.u&&inv.k&&!sbOn()&&!st.online.off){st.online={url:String(inv.u),key:String(inv.k),last:0};st.shareVia='online'}}catch(e){}}
 const NATIVE=!!(window.claude&&window.claude.native);
+
+/* ---------- updates (desktop app only; the work happens in main.js) ---------- */
+const UPDS={s:null,ver:''};
+const updApi=()=>SC.desk&&SC.desk.app&&SC.desk.app.update;
+function updInit(){const u=updApi();if(!u)return;try{SC.desk.app.version().then(v=>{UPDS.ver=String(v||'');updRender()})}catch(e){}
+ u.onChange(s=>{const was=UPDS.s&&UPDS.s.state;UPDS.s=s;updRender();if(UPDS.manual&&s.state!=='checking'&&s.state!==was){UPDS.manual=false;if(s.state==='current')toast('You have the newest version ('+(s.current||UPDS.ver)+')');else if(s.state==='error')toast('Update check: '+s.error)}});
+ u.state().then(s=>{UPDS.s=s;updRender()}).catch(()=>{});
+ const auto=()=>{if(st.autoUpdate!==false)u.check().catch(()=>{})};setTimeout(auto,15000);setInterval(auto,6*3600e3)}
+function updRender(){const root=$('#root');if(!root)return;let el=$('#updBar');if(!el){el=document.createElement('div');el.id='updBar';el.className='updbar';el.hidden=true;root.appendChild(el)}
+ const s=UPDS.s||{};let h='';
+ if(s.state==='downloading')h=`<span class="small">Downloading version <b>${esc(s.version)}</b>… ${Math.round((s.progress||0)*100)}%</span>`;
+ else if(s.state==='ready')h=`<span>Version <b>${esc(s.version)}</b> is ready.</span><button class="btn sm pri" data-act="updInstall">Restart now</button><span class="small mute">or it installs when you close the app</span>`;
+ else if(s.state==='installing')h='<span class="small">Installing the update…</span>';
+ el.innerHTML=h;el.hidden=!h;const r=$('#updRow');if(r)r.innerHTML=updRowHTML()}
+function updRowHTML(){const s=UPDS.s||{},v=UPDS.ver||s.current||'';const st2={checking:'checking…',current:'up to date',downloading:'downloading '+esc(s.version||'')+'…',ready:'version '+esc(s.version||'')+' is ready',installing:'installing…',error:'<span class="neg">'+esc(s.error||'')+'</span>',dev:'updates are off in a development build'}[s.state]||'';
+ return `<span class="pl">App version</span><b>${esc(v)}</b>${st2?`<span class="small mute">${st2}</span>`:''}<button class="btn sm" data-act="updCheck">Check for updates</button><label class="small" style="flex-direction:row;align-items:center;gap:6px"><input type="checkbox" data-act="updAuto" ${st.autoUpdate!==false?'checked':''}> Update automatically</label>`}
 async function deskInit(){if(!(window.claude&&typeof window.claude.use==='function')){SC.mode='web';renderLiveBar();ninjaMaybe();return}
- let d=null;try{d=await window.claude.use('desktop')}catch(e){}SC.desk=d;
+ let d=null;try{d=await window.claude.use('desktop')}catch(e){}SC.desk=d;if(NATIVE&&d&&d.app&&d.app.update)setTimeout(updInit,0);
  if(!d||!d.fs){SC.mode='web';try{SC.install=d&&d.install?await d.install.state():'unavailable'}catch(e){SC.install='unavailable'}renderLiveBar();ninjaMaybe();return}
  SC.mode='app';try{d.app.dock.setIcon(appIcon()).catch(()=>{})}catch(e){}
  try{SC.perms=await d.permissions.state()}catch(e){SC.perms={}}
@@ -1672,7 +1689,7 @@ function liveSettings(){const s=st.scan,m=st.refMeta||{},h=SC.hello;st.share=st.
  <p class="small dim" style="margin-top:8px">Windows only allows app hotkeys with two modifier keys, so plain F9 can’t be used — Alt+Shift+F9 is the closest, and its Alt also shows Competing Trades. For a single key, map one to Alt+Shift+F9 in your mouse or keyboard software (or Microsoft PowerToys → Keyboard Manager).</p>
  <div class="pe" style="margin-top:12px"><span class="pl">Reading areas</span><span class="small">${st.scan.zones?(st.scan.zones.src==='mark'?'<b>marked by you</b>':'<b>learned automatically</b>'):'<span class="dim">not set yet — learned on the first reading</span>'}</span>${SC.mode==='app'?'<button class="btn sm" data-act="zonesOpen">Mark them…</button>':''}${st.scan.zones?'<button class="btn sm ghost" data-act="zonesReset">Reset</button>':''}</div>
  <div class="bar">${SC.mode==='app'?`<button class="btn sm" data-act="scanDelay">Read in 3 s</button>${SC.hot?'':'<button class="btn sm" data-act="scanStart">Turn on the hotkey</button>'}<button class="btn sm" data-act="capsOpen">Captures folder</button>`:''}<button class="btn sm" data-act="ninjaNow" title="Item prices and the list of currencies, from poe.ninja">Update poe.ninja prices</button><button class="btn sm" data-act="ggNow" title="How much traded each hour and at what prices, from GGG">Update GGG trade data</button><span class="sp"></span><button class="btn sm ghost danger" data-act="wipe">Clear all data</button></div>
- ${shareUI()}
+ ${NATIVE&&updApi()?`<div class="pe" id="updRow" style="margin-top:12px;flex-wrap:wrap">${updRowHTML()}</div>`:''}${shareUI()}
  <h3 style="margin-top:16px">Recent readings</h3>${st.log.length?`<ul class="logl">${st.log.slice(0,8).map((L,i)=>`<li><button class="lrow" data-act="logOpen" data-id="${i}">${L.fail?'<span class="dot bad"></span><span class="small">'+esc(L.fail)+'</span>':`${icon(item(L.want),20)}<span class="gold">⇄</span>${icon(item(L.have),20)}<span class="small">${esc((item(L.want)||{}).name||'')} / ${esc((item(L.have)||{}).name||'')} · ${esc(L.did)}${L.by?' · by '+esc(L.by):''}</span>`}<span class="sp"></span><span class="small dim">${ago(L.t)}</span></button></li>`).join('')}</ul>`:'<p class="small mute">None yet.</p>'}
  ${h?`<p class="small dim" style="margin-top:12px">PowerShell ${esc(h.ps)} · text recognition ${h.ocr?esc(h.lang):'not available'}${SC.dir?' · files in '+esc(SC.dir):''}</p>`:''}`)}
 async function logOpen(i){const L=st.log[+i];if(!L)return;const rows=(arr,lab)=>arr&&arr.length?`<p class="small" style="margin:8px 0 0"><span class="dim">${lab}</span> ${arr.map(r=>`${fnum(r[0])} : ${fnum(r[1])}${r[2]>0?' ('+fnum(r[2],0)+')':''}`).join(' · ')}</p>`:'';
@@ -2267,6 +2284,9 @@ const LIVE_ACTS=(a,id)=>({
  lkMore:()=>{st.lkShown=(st.lkShown||60)+60;renderLinks()},
  mmOpen:()=>{const [x,q]=id.split('|');st.open['M'+x+q]=!st.open['M'+x+q];renderMM()},
  ggNow:()=>{GG.wanted=true;ggUpdate(true);if(!$('#modal').hidden)toast('Loading GGG trade data — the first time takes a few minutes')},
+ updInstall:()=>{const u=updApi();if(u)u.install().then(ok=>{if(!ok)toast('The update is not ready yet')})},
+ updCheck:()=>{const u=updApi();if(!u)return;UPDS.manual=true;u.check().catch(e=>toast(e.message))},
+ updAuto:()=>{st.autoUpdate=!(st.autoUpdate!==false);persist();if(st.autoUpdate){const u=updApi();if(u)u.check().catch(()=>{})}updRender()},
  gemUseN:()=>{const pr=gp();if(pr){pr.batch=String(a.dataset.v);persist();renderGems()}},
  mmSteps:()=>{st.mmSteps=+a.dataset.v;persist();renderMM()},
  mmSz:()=>{const d=+a.dataset.v;st.mmN=st.mmN||{};if(!d){delete st.mmN[id];persist();renderMM();return}const r=mmRows().find(x=>x.key===id);if(!r||!r.lad||!r.lad.length)return;const i=Math.max(0,Math.min(r.lad.length-1,(r.li<0?0:r.li)+d));st.mmN[id]=r.lad[i].n;persist();renderMM()},

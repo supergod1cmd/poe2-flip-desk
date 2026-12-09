@@ -1,8 +1,11 @@
 // PoE2 Flip Desk — desktop shell.
 // Loads the same page the Claude artifact used and gives it the desktop features it needs
 // (files, the PowerShell screen reader, the global hotkey). It never sends input to the game.
-const { app, BrowserWindow, globalShortcut, ipcMain, Menu, shell } = require('electron');
+const { app, BrowserWindow, globalShortcut, ipcMain, Menu, shell, net } = require('electron');
 const path = require('path');
+const fs = require('fs');
+const crypto = require('crypto');
+const { spawn } = require('child_process');
 
 if (!app.requestSingleInstanceLock()) { app.quit(); }
 
@@ -62,6 +65,82 @@ ipcMain.handle('pfd:shortcut-register', (_e, accel) => {
 ipcMain.handle('pfd:shortcut-unregister-all', () => { globalShortcut.unregisterAll(); return true; });
 ipcMain.handle('pfd:version', () => app.getVersion());
 ipcMain.handle('pfd:focus', () => { if (win) { if (win.isMinimized()) win.restore(); win.focus(); } return true; });
+
+
+// ---- automatic updates from the latest GitHub release ----
+// Checks releases/latest, downloads PoE2-Flip-Desk-Setup-X.Y.Z.exe, verifies it against the
+// release's .sha256 file, and installs it silently: right away on "Restart now", otherwise when
+// the app is closed. Releases without a checksum file are never installed.
+const REPO = 'supergod1cmd/poe2-flip-desk';
+const UPD = { state: 'idle', version: '', progress: 0, error: '', url: '', file: '' };
+const updPublic = () => ({ state: UPD.state, version: UPD.version, progress: UPD.progress, error: UPD.error, url: UPD.url, current: app.getVersion() });
+function updSend() { if (win && !win.isDestroyed()) win.webContents.send('pfd:update', updPublic()); }
+function newer(a, b) { const x = a.split('.').map(Number), y = b.split('.').map(Number);
+  for (let i = 0; i < 3; i++) { if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) > (y[i] || 0); } return false; }
+const sha256 = f => crypto.createHash('sha256').update(fs.readFileSync(f)).digest('hex');
+const UA = () => ({ 'User-Agent': 'PoE2FlipDesk/' + app.getVersion() });
+
+async function updCheck() {
+  if (UPD.state === 'checking' || UPD.state === 'downloading' || UPD.state === 'ready' || UPD.state === 'installing') return updPublic();
+  if (!app.isPackaged && !process.env.PFD_UPDATE_API) { UPD.state = 'dev'; updSend(); return updPublic(); }
+  UPD.state = 'checking'; UPD.error = ''; updSend();
+  try {
+    const api = process.env.PFD_UPDATE_API || `https://api.github.com/repos/${REPO}/releases/latest`;
+    const r = await net.fetch(api, { headers: Object.assign({ Accept: 'application/vnd.github+json' }, UA()) });
+    if (!r.ok) throw new Error('GitHub answered ' + r.status);
+    const j = await r.json();
+    const v = String(j.tag_name || '').replace(/^v/, '');
+    UPD.url = String(j.html_url || '');
+    if (!/^\d+\.\d+\.\d+$/.test(v) || !newer(v, app.getVersion())) { UPD.state = 'current'; UPD.version = v; updSend(); return updPublic(); }
+    const assets = Array.isArray(j.assets) ? j.assets : [];
+    const exe = assets.find(a => /^PoE2-Flip-Desk-Setup-[\d.]+\.exe$/.test(a.name));
+    const sum = exe && assets.find(a => a.name === exe.name + '.sha256');
+    if (!exe) throw new Error('version ' + v + ' has no installer yet');
+    if (!sum) throw new Error('version ' + v + ' has no checksum file, so it is not installed automatically');
+    UPD.version = v;
+    const want = ((await (await net.fetch(sum.browser_download_url, { headers: UA() })).text()).trim().split(/\s+/)[0] || '').toLowerCase();
+    if (!/^[0-9a-f]{64}$/.test(want)) throw new Error('the checksum file is not valid');
+    const dir = path.join(app.getPath('temp'), 'pfd-update');
+    fs.mkdirSync(dir, { recursive: true });
+    const file = path.join(dir, exe.name);
+    if (!(fs.existsSync(file) && sha256(file) === want)) {
+      UPD.state = 'downloading'; UPD.progress = 0; updSend();
+      const d = await net.fetch(exe.browser_download_url, { headers: UA() });
+      if (!d.ok) throw new Error('download failed (' + d.status + ')');
+      const total = +d.headers.get('content-length') || +exe.size || 0;
+      const part = file + '.part', out = fs.createWriteStream(part);
+      const reader = d.body.getReader();
+      let got = 0, last = 0;
+      for (;;) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        if (!out.write(Buffer.from(value))) await new Promise(res => out.once('drain', res));
+        got += value.length;
+        if (total && Date.now() - last > 400) { last = Date.now(); UPD.progress = Math.min(1, got / total); updSend(); }
+      }
+      await new Promise((res, rej) => out.end(e => (e ? rej(e) : res())));
+      if (sha256(part) !== want) { fs.rmSync(part, { force: true }); throw new Error('the download did not match its checksum and was thrown away'); }
+      fs.renameSync(part, file);
+    }
+    UPD.file = file; UPD.progress = 1; UPD.state = 'ready'; updSend();
+  } catch (e) { UPD.state = 'error'; UPD.error = String((e && e.message) || e); updSend(); }
+  return updPublic();
+}
+
+function updRunInstaller(relaunch) {
+  if (UPD.state !== 'ready' || !UPD.file || !fs.existsSync(UPD.file)) return false;
+  UPD.state = 'installing';
+  if (process.platform === 'win32') {
+    const args = ['/S'];
+    if (relaunch) args.push('--force-run');
+    spawn(UPD.file, args, { detached: true, stdio: 'ignore', windowsHide: true }).unref();
+  }
+  return true;
+}
+ipcMain.handle('pfd:update-check', () => updCheck());
+ipcMain.handle('pfd:update-state', () => updPublic());
+ipcMain.handle('pfd:update-install', () => { if (!updRunInstaller(true)) return false; setTimeout(() => app.quit(), 300); return true; });
+app.on('before-quit', () => { if (UPD.state === 'ready') updRunInstaller(false); }); // install quietly when the app is closed
 
 app.on('second-instance', () => { if (win) { if (win.isMinimized()) win.restore(); win.focus(); } });
 app.whenReady().then(createWindow);

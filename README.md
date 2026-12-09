@@ -26,6 +26,8 @@ Download `PoE2 Flip Desk Setup x.y.z.exe` from [Releases](../../releases) and ru
 
 Your data lives in `%USERPROFILE%\PoE2 Flip Desk\` and is kept when you update or uninstall.
 
+**Updates are automatic** (from version 1.0.2). The app checks this repository's latest release at start-up and every 6 hours, downloads the new installer in the background and verifies it against the release's SHA-256 checksum. It then shows *Restart now*, or installs quietly the next time you close the app. Turn it off, or check by hand, in **Live → Settings → App version**. Versions before 1.0.2 need to be updated once by hand.
+
 ## Sharing readings with friends (optional)
 
 Readings can be shared through a Supabase project you own (free tier is plenty). In the app: **Live → Settings → Share readings → Online (Supabase)**. The app shows the SQL to create the `readings` table with row-level security (anyone with your invite can read and add readings; nobody can edit or delete), and gives you an invite code for friends.
@@ -87,7 +89,7 @@ powershell -ExecutionPolicy Bypass -File desktop\build.ps1
 [`.github/workflows/build.yml`](.github/workflows/build.yml) runs on GitHub's machines:
 
 - **Every push to `main` and every pull request:** a smoke test (the app runs in Electron on Linux with a stand-in for the screen reader), then a Windows build. The installer can be downloaded from the run's **Artifacts** for 14 days.
-- **A version tag `vX.Y.Z`:** the same, and then the installer and its SHA-256 checksum are published as a GitHub release with notes generated from the commits.
+- **A version tag `vX.Y.Z`:** the same, and then the installer and its SHA-256 checksum are published as a GitHub release with notes generated from the commits. Installed apps pick it up automatically; the updater only installs releases that have the checksum file, so always release through this pipeline.
 
 To release a new version, either:
 
@@ -101,7 +103,7 @@ The tag sets the version shown in the app and the installer; `desktop/package.js
 - `web/src.html`: the whole app (UI, maths, and the PowerShell screen reader it writes to disk and runs). The same file also runs as an installed Claude artifact.
 - `desktop/main.js`, `desktop/preload.js`: an Electron shell that gives the page the few desktop features it needs: files in the data folder, the PowerShell helper process, the global hotkey, and opening folders.
 - `desktop/installer.nsi`: per-user NSIS installer. `desktop/build.ps1` (Windows) and `desktop/build.sh` (Linux/macOS) run the whole build.
-- `desktop/test/mock-scanner.js`: a stand-in for the PowerShell helper so the app can be exercised on Linux/macOS.
+- `desktop/test/`: `smoke.js` runs the app with `mock-scanner.js` standing in for the PowerShell helper; `update-test.js` runs the updater against a local stand-in for GitHub (good and tampered downloads). Both run on Linux/macOS: `npm install --no-save playwright-core`, then `xvfb-run -a node test/smoke.js`.
 
 `web/assets/hava-nagila.mp3` is the music for the Jewish look. An optional local sprite of the 12 base currency icons (`web/local/sprite.b64`, not in the repo, see `web/build.py`) can be built in; without it the app shows icons downloaded at runtime.
 

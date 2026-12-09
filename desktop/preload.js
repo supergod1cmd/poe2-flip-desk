@@ -83,6 +83,16 @@ const globalShortcutApi = {
   unregisterAll: async () => { hot.clear(); await ipcRenderer.invoke('pfd:shortcut-unregister-all'); return true; }
 };
 
+// ---- updates (handled in main.js) ----
+const updSubs = new Set();
+ipcRenderer.on('pfd:update', (_e, s) => { for (const cb of updSubs) { try { cb(s); } catch (e) {} } });
+const updateApi = {
+  check: () => ipcRenderer.invoke('pfd:update-check'),
+  state: () => ipcRenderer.invoke('pfd:update-state'),
+  install: () => ipcRenderer.invoke('pfd:update-install'),
+  onChange: cb => { updSubs.add(cb); return true; }
+};
+
 const granted = { 'full-access': 'granted', shortcuts: 'granted' };
 const desktop = {
   fs: fsApi,
@@ -99,7 +109,7 @@ const desktop = {
   },
   globalShortcut: globalShortcutApi,
   permissions: { state: async () => granted, request: async () => granted },
-  app: { dock: { setIcon: async () => true }, version: () => ipcRenderer.invoke('pfd:version'), focus: () => ipcRenderer.invoke('pfd:focus') },
+  app: { dock: { setIcon: async () => true }, version: () => ipcRenderer.invoke('pfd:version'), focus: () => ipcRenderer.invoke('pfd:focus'), update: updateApi },
   install: { state: async () => 'installed', request: async () => 'installed' }
 };
 

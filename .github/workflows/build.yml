@@ -46,6 +46,9 @@ jobs:
         run: |
           command -v xvfb-run >/dev/null || (sudo apt-get update && sudo apt-get install -y xvfb)
           xvfb-run -a node test/smoke.js
+      - name: Test the updater (local stand-in for GitHub)
+        working-directory: desktop
+        run: xvfb-run -a node test/update-test.js
 
   windows:
     name: Windows installer

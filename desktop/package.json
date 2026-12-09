@@ -1,7 +1,7 @@
 {
   "name": "poe2-flip-desk",
   "productName": "PoE2 Flip Desk",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "description": "PoE2 Currency Exchange helper",
   "author": "supergod1cmd",
   "main": "main.js",
