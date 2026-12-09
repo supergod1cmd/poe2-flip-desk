@@ -1,7 +1,7 @@
 /* ---------- the Trends tab ---------- */
 const trName = id => {
   const x = TR.db && TR.db.items[id];
-  return x ? x.n : id === '291' ? 'Divine Orb' : id === '287' ? 'Chaos Orb' : '#' + id;
+  return x ? cleanName(x.n) : id === '291' ? 'Divine Orb' : id === '287' ? 'Chaos Orb' : '#' + id;
 };
 const trItem = id => {
   const nm = trName(id);

@@ -37,6 +37,8 @@ if (Test-Path package-lock.json) {
 Invoke-Step 'Build the web app'           { node make-app.mjs }
 Invoke-Step 'Set the version'             { npm pkg set "version=$Version" }
 Invoke-Step 'Package the Electron app'     { npx electron-builder --win dir --x64 }
+$ps1 = Join-Path $PSScriptRoot 'dist\win-unpacked\resources\app.asar.unpacked\app\scanner.ps1'
+if (-not (Test-Path $ps1)) { throw "The screen reader was not unpacked next to the app ($ps1)" }
 Invoke-Step 'Set the icon and version info' { node set-icon.mjs "dist\win-unpacked\PoE2 Flip Desk.exe" build-icon.ico $Version }
 Invoke-Step 'Build the installer (NSIS)'   { & $nsis -V2 "-DVERSION=$Version" installer.nsi }
 

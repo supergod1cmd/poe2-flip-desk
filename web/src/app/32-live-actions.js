@@ -86,6 +86,7 @@ const LIVE_ACTS = (a, id) => ({
     }
   },
   shareConnect: () => shareConnect(),
+  sharePick: () => sharePick(),
   sharePoll: () => {
     sharePoll().then(() => {
       if (!$('#modal').hidden) liveSettings();
@@ -112,6 +113,7 @@ const LIVE_ACTS = (a, id) => ({
   sbFriendFile: () => sbFriendFile(),
   shareOff: () => {
     st.share.dir = '';
+    if (SC.desk && SC.desk.folders) SC.desk.folders.forgetShared().catch(() => {});
     st.share.seen = {};
     persist();
     liveSettings();

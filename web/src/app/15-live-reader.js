@@ -47,7 +47,6 @@ const NINJA_GROUP = {
 };
 const NINJA_UA = 'PoE2FlipDesk/1.0 (personal desktop tool)';
 const RESET_TAG = 'blank-2026-12-05';
-const PS1 = __PS1__;
 const SC = {
   desk: null,
   mode: 'web',

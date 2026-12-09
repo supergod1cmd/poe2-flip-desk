@@ -675,6 +675,7 @@ window.__fd = {
   iconAddr,
   ICON_URLS,
   renderPrices,
+  renderView,
   each,
   conv,
   gemConf,

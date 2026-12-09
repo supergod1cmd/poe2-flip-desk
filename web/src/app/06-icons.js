@@ -36,12 +36,25 @@ function icon(it, z = 30) {
   else {
     const a = NATIVE ? iconAddr(it) : '';
     inner = a
-      ? `<img class="ic" style="${sz}" src="pfd-icon://cdn${esc(a)}" alt="" loading="lazy" onerror="this.hidden=true;this.nextElementSibling.hidden=false">${letter(true)}`
+      ? `<img class="ic" style="${sz}" src="pfd-icon://cdn${esc(a)}" alt="" loading="lazy" data-fb>${letter(true)}`
       : letter(false);
   }
   const b = it && it.badge;
   return `<span class="icw" style="${sz}">${inner}${b === 'G' || b === 'P' ? `<b class="bd bd-${b}">${b}</b>` : ''}</span>`;
 }
+// A picture that fails to load gives way to the letter after it. (One listener for the whole page:
+// inline onerror="..." handlers are blocked by the page's security policy.)
+document.addEventListener(
+  'error',
+  e => {
+    const t = e.target;
+    if (t && t.tagName === 'IMG' && t.hasAttribute('data-fb') && t.nextElementSibling) {
+      t.hidden = true;
+      t.nextElementSibling.hidden = false;
+    }
+  },
+  true
+);
 const EXI = { id: 'exalted-orb', name: 'Exalted Orb' },
   CHI = { id: 'chaos-orb', name: 'Chaos Orb' },
   DVI = { id: 'divine-orb', name: 'Divine Orb' };

@@ -1,228 +1,104 @@
-// Gives the page the same desktop API it had as an installed Claude artifact:
-//   window.claude.use('desktop') -> { fs, childProcess, os, shell, globalShortcut, permissions, app, install }
-// Everything stays on this PC. Nothing here sends input to the game.
-const { contextBridge, ipcRenderer, shell } = require('electron');
-const fs = require('fs');
-const fsp = fs.promises;
-const cp = require('child_process');
-const os = require('os');
+// The page's only way to reach the desktop: window.claude.use('desktop').
+// This runs sandboxed (no Node, no files, no programs). Every call below is a named request to
+// main.js, which checks it against the rules in guard.js before doing anything.
+// Nothing here or in main.js sends input to the game.
+const { contextBridge, ipcRenderer } = require('electron');
 
-// Test-only switches (unused unless the app is started with these environment variables).
-const T = {
-  platform: process.env.PFD_TEST_PLATFORM,
-  ps: process.env.PFD_TEST_PS,
-  home: process.env.PFD_TEST_HOME
-};
-const P = p => (T.home ? String(p).replace(/\\/g, '/') : p); // tests on Linux only
-const err = e => new Error(String((e && (e.code ? e.code + ': ' : '') + (e.message || e)) || 'error'));
-const wrap =
-  fn =>
-  async (...a) => {
-    try {
-      return await fn(...a);
-    } catch (e) {
-      throw err(e);
-    }
-  };
+const clean = e =>
+  new Error(String((e && e.message) || e).replace(/^Error invoking remote method '[^']*': (Error: )?/, ''));
+const ask =
+  ch =>
+  (...a) =>
+    ipcRenderer.invoke(ch, ...a).catch(e => {
+      throw clean(e);
+    });
 
-// ---- files ----
-const fsApi = {
-  readFile: wrap(async (p, enc) => {
-    const b = await fsp.readFile(P(p));
-    if (enc === 'utf8' || enc === 'utf-8') return b.toString('utf8');
-    if (enc === 'base64') return b.toString('base64');
-    return new Uint8Array(b.buffer, b.byteOffset, b.byteLength).slice();
-  }),
-  writeFile: wrap(async (p, data, enc) => {
-    if (typeof data === 'string')
-      await fsp.writeFile(P(p), Buffer.from(data, enc === 'base64' ? 'base64' : 'utf8'));
-    else await fsp.writeFile(P(p), Buffer.from(data));
-    return true;
-  }),
-  appendFile: wrap(async (p, data, enc) => {
-    if (typeof data === 'string')
-      await fsp.appendFile(P(p), Buffer.from(data, enc === 'base64' ? 'base64' : 'utf8'));
-    else await fsp.appendFile(P(p), Buffer.from(data));
-    return true;
-  }),
-  exists: async p => {
-    try {
-      await fsp.access(P(p));
-      return true;
-    } catch (e) {
-      return false;
-    }
-  },
-  mkdir: wrap(async (p, o) => {
-    await fsp.mkdir(P(p), { recursive: !!(o && o.recursive) });
-    return true;
-  }),
-  readdir: wrap(async p =>
-    (await fsp.readdir(P(p), { withFileTypes: true })).map(d => ({
-      name: d.name,
-      isFile: d.isFile(),
-      isDirectory: d.isDirectory()
-    }))
-  ),
-  stat: wrap(async p => {
-    const s = await fsp.stat(P(p));
-    return { size: s.size, mtimeMs: s.mtimeMs, isFile: s.isFile(), isDirectory: s.isDirectory() };
-  }),
-  rm: wrap(async p => {
-    await fsp.rm(P(p), { force: true });
-    return true;
-  }),
-  copyFile: wrap(async (a, b) => {
-    await fsp.copyFile(P(a), P(b));
-    return true;
-  })
-};
-
-// ---- child processes (the PowerShell screen reader) ----
-const kids = new Set();
-function spawn(cmd, args) {
-  if (T.ps && /powershell/i.test(cmd)) {
-    const f = args.indexOf('-File');
-    args = [T.ps].concat((f >= 0 ? args.slice(f + 1) : args).map(P));
-    cmd = process.execPath;
-  }
-  const ch = cp.spawn(cmd, args || [], {
-    windowsHide: true,
-    env: T.ps ? Object.assign({}, process.env, { ELECTRON_RUN_AS_NODE: '1' }) : process.env
-  });
-  kids.add(ch);
-  ch.on('exit', () => kids.delete(ch));
-  ch.stdout.setEncoding('utf8');
-  ch.stderr.setEncoding('utf8');
-  ch.stdin.on('error', () => {});
-  return {
-    pid: ch.pid,
-    stdout: {
-      on: (ev, cb) => {
-        ch.stdout.on(ev, d => cb(String(d)));
-      }
-    },
-    stderr: {
-      on: (ev, cb) => {
-        ch.stderr.on(ev, d => cb(String(d)));
-      }
-    },
-    stdin: {
-      write: s =>
-        new Promise((res, rej) => {
-          try {
-            ch.stdin.write(s, 'utf8', e => (e ? rej(err(e)) : res(true)));
-          } catch (e) {
-            rej(err(e));
-          }
-        }),
-      end: () => {
+// ---- events from main.js, delivered to whoever subscribed ----
+const subs = {};
+const on = (ch, cb) => {
+  if (typeof cb !== 'function') return false;
+  if (!subs[ch]) {
+    subs[ch] = new Set();
+    ipcRenderer.on(ch, (_e, ...a) => {
+      for (const f of subs[ch]) {
         try {
-          ch.stdin.end();
+          f(...a);
         } catch (e) {}
-        return true;
       }
-    },
-    on: (ev, cb) => {
-      if (ev === 'exit' || ev === 'close') ch.on(ev, (code, sig) => cb(code, sig));
-      else if (ev === 'error') ch.on('error', e => cb({ message: String((e && e.message) || e) }));
-      else ch.on(ev, (...a) => cb(...a.map(x => (typeof x === 'object' ? String(x) : x))));
-    },
-    kill: () => {
-      try {
-        ch.kill();
-      } catch (e) {}
-      return true;
-    }
-  };
-}
-window.addEventListener('beforeunload', () => {
-  for (const k of kids) {
-    try {
-      k.kill();
-    } catch (e) {}
+    });
   }
-});
+  subs[ch].add(cb);
+  return true;
+};
 
 // ---- global hotkey ----
 const hot = new Map();
-ipcRenderer.on('pfd:shortcut', (_e, accel) => {
+on('pfd:shortcut', accel => {
   const cb = hot.get(accel);
-  if (cb) {
-    try {
-      cb();
-    } catch (e) {}
-  }
+  if (cb) cb();
 });
-const globalShortcutApi = {
-  register: async (accel, cb) => {
-    const ok = await ipcRenderer.invoke('pfd:shortcut-register', String(accel));
-    if (ok) hot.set(String(accel), cb);
-    return ok;
-  },
-  unregisterAll: async () => {
-    hot.clear();
-    await ipcRenderer.invoke('pfd:shortcut-unregister-all');
-    return true;
-  }
-};
 
-// ---- updates (handled in main.js) ----
-const updSubs = new Set();
-ipcRenderer.on('pfd:update', (_e, s) => {
-  for (const cb of updSubs) {
-    try {
-      cb(s);
-    } catch (e) {}
-  }
-});
-const updateApi = {
-  check: () => ipcRenderer.invoke('pfd:update-check'),
-  state: () => ipcRenderer.invoke('pfd:update-state'),
-  install: () => ipcRenderer.invoke('pfd:update-install'),
-  onChange: cb => {
-    updSubs.add(cb);
-    return true;
-  }
-};
-
-const granted = { 'full-access': 'granted', shortcuts: 'granted' };
 const desktop = {
-  fs: fsApi,
-  childProcess: { spawn },
+  fs: {
+    readFile: ask('pfd:fs-read'),
+    writeFile: ask('pfd:fs-write'),
+    appendFile: ask('pfd:fs-append'),
+    exists: ask('pfd:fs-exists'),
+    mkdir: ask('pfd:fs-mkdir'),
+    readdir: ask('pfd:fs-readdir'),
+    stat: ask('pfd:fs-stat'),
+    rm: ask('pfd:fs-rm')
+  },
+  // The screen reader (scanner.ps1, shipped with the app) is started by main.js. The page can
+  // only send it the commands guard.js allows; it never chooses the program or the script.
+  scanner: {
+    start: ask('pfd:scanner-start'),
+    send: ask('pfd:scanner-send'),
+    stop: ask('pfd:scanner-stop'),
+    onLine: cb => on('pfd:scanner-line', cb),
+    onExit: cb => on('pfd:scanner-exit', cb)
+  },
   os: {
-    platform: async () => T.platform || process.platform,
-    homedir: async () => T.home || os.homedir(),
-    username: async () => {
-      try {
-        return os.userInfo().username;
-      } catch (e) {
-        return '';
-      }
-    }
+    platform: ask('pfd:os-platform'),
+    homedir: ask('pfd:os-homedir'),
+    username: ask('pfd:os-username')
   },
   shell: {
-    openPath: async p => {
-      const m = await shell.openPath(P(p));
-      if (m) throw new Error(m);
-      return true;
+    openPath: ask('pfd:open-folder'), // folders only
+    showItemInFolder: ask('pfd:show-item'),
+    openExternal: ask('pfd:open-link') // https only
+  },
+  // Shared-folder sharing: Windows' own folder picker; only the folder you pick becomes usable.
+  folders: {
+    pickShared: ask('pfd:pick-shared'),
+    forgetShared: ask('pfd:forget-shared')
+  },
+  globalShortcut: {
+    register: async (accel, cb) => {
+      const ok = await ask('pfd:shortcut-register')(String(accel));
+      if (ok && typeof cb === 'function') hot.set(String(accel), cb);
+      return ok;
     },
-    showItemInFolder: async p => {
-      shell.showItemInFolder(P(p));
-      return true;
-    },
-    openExternal: async u => {
-      if (/^https?:\/\//i.test(u)) await shell.openExternal(u);
+    unregisterAll: async () => {
+      hot.clear();
+      await ask('pfd:shortcut-unregister-all')();
       return true;
     }
   },
-  globalShortcut: globalShortcutApi,
-  permissions: { state: async () => granted, request: async () => granted },
+  permissions: {
+    state: async () => ({ 'full-access': 'granted', shortcuts: 'granted' }),
+    request: async () => ({ 'full-access': 'granted', shortcuts: 'granted' })
+  },
   app: {
     dock: { setIcon: async () => true },
-    version: () => ipcRenderer.invoke('pfd:version'),
-    focus: () => ipcRenderer.invoke('pfd:focus'),
-    update: updateApi
+    version: ask('pfd:version'),
+    focus: ask('pfd:focus'),
+    update: {
+      check: ask('pfd:update-check'),
+      state: ask('pfd:update-state'),
+      install: ask('pfd:update-install'),
+      onChange: cb => on('pfd:update', cb)
+    }
   },
   install: { state: async () => 'installed', request: async () => 'installed' }
 };

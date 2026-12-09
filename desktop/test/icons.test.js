@@ -105,6 +105,7 @@ const check = (ok, what) => {
   check(fallback.noAddress.join() === 'SPAN:Z', 'an item without a picture address shows its letter');
   check(fallback.failed.join() === 'SPAN:M', 'a picture the server does not have falls back to the letter');
   const misses = hits['/gen/image/missing.png'] || 0;
+  // asked for as pictures (the page itself is not allowed to fetch anything)
   const refused = await w.evaluate(async () => {
     const bad = [
       'pfd-icon://elsewhere/gen/image/a.png',
@@ -113,18 +114,19 @@ const check = (ok, what) => {
       'pfd-icon://cdn/gen/image/a.exe',
       'pfd-icon://cdn/gen/image/missing.png'
     ];
+    const load = u =>
+      new Promise(res => {
+        const i = new Image();
+        i.onload = () => res('loaded');
+        i.onerror = () => res('refused');
+        i.src = u;
+      });
     const out = [];
-    for (const u of bad)
-      out.push(
-        await fetch(u).then(
-          r => r.status,
-          () => 'blocked'
-        )
-      );
+    for (const u of bad) out.push(await load(u));
     return out;
   });
   check(
-    refused.every(x => x !== 200),
+    refused.every(x => x === 'refused'),
     `addresses outside the picture folder are refused (${refused.join(', ')})`
   );
   check(
