@@ -10,3 +10,4 @@ export * from './recipes.ts';
 export * from './reforge.ts';
 export * from './routes.ts';
 export * from './marketMaking.ts';
+export * from './trends.ts';
