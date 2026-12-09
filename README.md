@@ -110,7 +110,7 @@ web/
   src/
     page.html            the outer page; markers show where the parts go
     manifest.json        build order
-    scanner.ps1          the Windows screen reader (OCR); the app writes it to disk and runs it
+    scanner.ps1          the Windows screen reader (OCR); shipped next to the page, started by the shell
     data/icon-urls.json  item id -> picture address on GGG's image server (see Item pictures)
     css/                 the stylesheet: base, header, icons, tables, reforge, modal, looks
     template/            the screens, one file per tab
@@ -122,12 +122,29 @@ web/
       18-desktop.js, 19-updates.js, 23-sharing.js                    desktop features, updates, Supabase
 desktop/
   main.js, preload.js    Electron shell: data folder, the PowerShell helper, the global hotkey, updates
+  guard.js               what the page may ask of the shell (files, websites, screen-reader commands)
   make-app.mjs           builds the web app into desktop/app/ (optionally with a group invite)
   installer.nsi          per-user NSIS installer
   build.ps1, build.sh    the whole installer build (Windows / Linux, macOS)
   test/                  the tests
 tools/update-icons.mjs   refreshes web/src/data/icon-urls.json from poe2scout and poe.ninja
 ```
+
+### Security
+
+The page shows text that comes from outside the app: your friends' shared readings, poe.ninja, poe2scout and GGG. The app is built so that such text can never run as code, and so that even code running in the page couldn't harm your PC.
+
+1. **Nothing but the app's own script runs in the page.** The page carries a Content-Security-Policy that allows exactly one script, identified by its SHA-256 hash (worked out by `web/build.mjs`). Injected `<script>` tags, `onerror=`-style attributes, `javascript:` links, `eval`, frames, plug-ins and forms are all blocked, and the page can't send anything to a website (`connect-src 'none'`).
+2. **Outside text is cleaned on the way in.** Friends' readings must use plain item ids (`a-z`, `0-9`, `-`). Item and player names from readings, poe.ninja and poe2scout keep only letters, digits, spaces and a few punctuation marks.
+3. **The page has no desktop powers of its own.** It runs sandboxed with no Node.js. `preload.js` only forwards named requests to `main.js`, and `main.js` answers only the app page's own window. Each request is checked by `guard.js`:
+   - **Files:** only `.json`, `.jsonl` and `.png` files, only inside the `PoE2 Flip Desk` folder or a shared folder you picked in Windows' folder picker. `..` steps, links that lead outside, network paths, `file:stream` names and Windows device names (`CON`, `COM1` …) are all refused.
+   - **Programs:** none. The page can't start any program or choose any script. The shell starts `scanner.ps1` itself from the app's install folder, using the full path to Windows PowerShell.
+   - **Screen-reader commands:** each one is rebuilt from its allowed fields only. Web requests go only to poe.ninja, poe2scout, GGG, RePoE and your `*.supabase.co` project, over https, with a fixed set of headers. Files go only into the app's folder.
+   - **Links** open in your browser only if they're `https://`; `file:`, `ms-msdt:` and other schemes are refused. Only folders (never files) can be opened in Explorer.
+4. **The window stays on the app page.** Navigating elsewhere, new windows, embedded pages and downloads are blocked. Clipboard writing ("Copy invite code") is the only browser permission granted.
+5. **Test switches (`PFD_TEST_*`, `PFD_UPDATE_API`) only work when running from source,** never in the installed app.
+
+`test/guard.test.js` checks the rules one by one, and `test/security.test.js` plays the attacker inside the running app. Please report security problems privately (GitHub → Security → Report a vulnerability) rather than in a public issue.
 
 ### Item pictures
 
@@ -150,12 +167,14 @@ npm ci
 npm test
 ```
 
-`npm test` runs four files in Electron, with `test/mock-scanner.js` standing in for the PowerShell helper so they work without Windows (on Linux without a screen it uses `xvfb-run`):
+`npm test` runs `guard.test.js` in plain Node and five files in Electron, with `test/mock-scanner.js` standing in for the PowerShell helper so they work without Windows (on Linux without a screen it uses `xvfb-run`):
 
+- `guard.test.js`: the security rules on their own: allowed and refused file paths (Windows rules, links that lead outside), websites, links and screen-reader commands.
 - `smoke.js`: the app starts, the helper answers, the hotkey registers, no errors.
 - `update-test.js`: the updater against a local stand-in for GitHub; a good download is installed, a tampered one refused.
 - `icons.test.js`: item pictures through the shell's cache, against a local stand-in for the image server: the header's price squares show their pictures, each picture is downloaded once and saved, everything still shows with the server gone, missing pictures fall back to a letter, and addresses outside the picture folder are refused.
 - `maths.test.js`: prices of the base currencies, recipe margins, reforge odds and bench value, market-making order sizes, the 90% / 95% gem numbers (checked against an independent simulation) and the clean-start cut-off for shared readings.
+- `security.test.js`: plays an attacker inside the running app. Hostile item names and markup don't run, and `eval`, page-initiated requests, navigation and new windows are blocked. Even with code running in the page, writing `.bat`/`.exe`/`.ps1` files, leaving the folder, following links, the Startup folder, unknown screen-reader commands and other websites are all refused.
 
 ### Code style
 

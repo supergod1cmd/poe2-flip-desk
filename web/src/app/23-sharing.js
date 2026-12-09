@@ -117,13 +117,11 @@ async function sbInsert(recs) {
     await sbReq(
       'POST',
       'readings',
-      recs
-        .slice(i, i + 200)
-        .map(r => ({
-          league: String(r.lg || '').slice(0, 60),
-          player: String(r.by || me).slice(0, 40) || 'player',
-          rec: Object.assign({}, r, { dev: devKey() })
-        }))
+      recs.slice(i, i + 200).map(r => ({
+        league: String(r.lg || '').slice(0, 60),
+        player: String(r.by || me).slice(0, 40) || 'player',
+        rec: Object.assign({}, r, { dev: devKey() })
+      }))
     );
 }
 async function sbPoll() {
@@ -301,7 +299,7 @@ function shareUI() {
   if (via === 'folder')
     return (
       h +
-      `<div class="form" style="margin-top:8px"><label>Shared folder<input id="shDir" value="${esc(st.share.dir)}" placeholder="C:\\Users\\you\\OneDrive\\PoE2 shared" spellcheck="false"></label><label>Your name<input id="shMe" value="${esc(st.share.me || '')}" placeholder="the name friends see" maxlength="40"></label></div>
+      `<div class="form" style="margin-top:8px"><label>Shared folder<input id="shDir" value="${esc(st.share.dir)}" placeholder="No folder chosen yet" readonly></label><button class="btn sm" data-act="sharePick" style="align-self:end">Choose folder…</button><label>Your name<input id="shMe" value="${esc(st.share.me || '')}" placeholder="the name friends see" maxlength="40"></label></div>
  <div class="bar"><button class="btn sm${st.share.dir ? '' : ' pri'}" data-act="shareConnect">${st.share.dir ? 'Update' : 'Connect'}</button>${st.share.dir ? '<button class="btn sm" data-act="sharePoll">Check now</button><button class="btn sm ghost" data-act="shareOff">Stop sharing</button>' : ''}<span class="small" id="shMsg">${st.share.dir && !on ? esc(SC.shareErr || shareInfo() + (st.share.t ? ' · checked ' + ago(st.share.t) : '')) : ''}</span></div><p class="small dim">A folder you share through OneDrive, Dropbox or Google Drive.</p>`
     );
   h += `<div class="form" style="margin-top:8px"><label>Invite code <span class="small dim">(from the friend who set it up — fills in the two boxes below)</span><input id="sbInv" placeholder="PFD1:…" spellcheck="false" autocomplete="off"></label></div>
@@ -364,18 +362,21 @@ async function shareWrite(recs) {
   renderLiveBar();
 }
 function shareApply(r) {
-  if (!r || !r.want || !r.have || !(r.t > 0)) return false;
+  if (!r || typeof r !== 'object' || !r.want || !r.have || !(typeof r.t === 'number' && r.t > 0))
+    return false;
   if (st.priceCut && r.t < st.priceCut) return false;
   const myLg = (st.refMeta || {}).league;
   if (r.lg && myLg && r.lg !== myLg) return false;
   if (!(st.priceCut > 0) && Date.now() - r.t > 3 * 864e5) return false;
   const ensure = x => {
-    const id = String(x.id || slug(x.name || ''));
-    if (!id) return null;
+    if (!x || typeof x !== 'object') return null;
+    const name = cleanName(x.name);
+    const id = String(x.id || slug(name));
+    if (!idOk(id)) return null;
     if (!item(id)) {
-      const byName = st.items.find(i => normName(i.name) === normName(x.name || ''));
+      const byName = name && st.items.find(i => normName(i.name) === normName(name));
       if (byName) return byName.id;
-      st.items.push(blankItem({ id, name: String(x.name || id).slice(0, 80), group: 'Custom' }));
+      st.items.push(blankItem({ id, name: name || id, group: 'Custom' }));
     }
     return id;
   };
@@ -401,7 +402,7 @@ function shareApply(r) {
     },
     wa,
     ha,
-    { t: r.t, by: String(r.by || 'a friend').slice(0, 40), remote: true }
+    { t: +r.t, by: cleanName(r.by, 40) || 'a friend', remote: true }
   );
   return true;
 }
@@ -497,9 +498,9 @@ async function shareConnect() {
     say('Sharing works in the desktop app.', true);
     return;
   }
-  const d = dir.trim().replace(/^"|"$/g, '');
+  const d = dir.trim();
   if (!d) {
-    say('Paste the path of the shared folder first.', true);
+    say('Press “Choose folder…” and pick the shared folder first.', true);
     return;
   }
   if (!me.trim()) {
@@ -534,7 +535,23 @@ async function shareConnect() {
     say(`Connected. Your readings go to ${shareFile()}; your friends' readings are checked every minute.`);
     liveSettings();
   } catch (e) {
-    say('Could not use that folder: ' + e.message, true);
+    say(
+      /folder you chose/.test(e.message)
+        ? 'Press “Choose folder…” and pick the shared folder again.'
+        : 'Could not use that folder: ' + e.message,
+      true
+    );
+  }
+}
+/* The shared folder is picked in Windows' own folder picker; the app can only use a folder picked there. */
+async function sharePick() {
+  if (!(SC.desk && SC.desk.folders)) return;
+  try {
+    const d = await SC.desk.folders.pickShared();
+    const i = $('#shDir');
+    if (d && i) i.value = d;
+  } catch (e) {
+    toast(e.message);
   }
 }
 function shareInfo() {

@@ -135,7 +135,6 @@ async function scannerStart(ask) {
     const home = (await d.os.homedir()).replace(/[\\/]+$/, '');
     SC.dir = home + '\\PoE2 Flip Desk';
     await d.fs.mkdir(SC.dir + '\\captures', { recursive: true });
-    await d.fs.writeFile(SC.dir + '\\scanner.ps1', PS1.replace(/\r?\n/g, '\r\n'), 'utf8');
     await loadBackup();
     d.fs.rm(SC.dir + '\\icons.json').catch(() => {}); // pictures saved by versions before 1.0.4; the app's own cache replaces them
   } catch (e) {
@@ -150,78 +149,57 @@ async function scannerStart(ask) {
   renderLiveBar();
   setTimeout(sharePoll, 1500);
 }
+/* The screen reader is started by the desktop app itself (scanner.ps1 ships with it). The page only
+   receives its answers and sends it the few commands the app allows (desktop/guard.js). */
+let scanHooked = false;
 function startWorker() {
   const d = SC.desk;
-  if (SC.w) {
-    const o = SC.w;
-    SC.w = null;
-    try {
-      o.kill();
-    } catch (e) {}
-  }
+  SC.w = null;
   SC.buf = '';
   SC.hello = null;
   SC.errLog = '';
-  let w;
-  try {
-    w = d.childProcess.spawn('powershell.exe', [
-      '-NoProfile',
-      '-NonInteractive',
-      '-WindowStyle',
-      'Hidden',
-      '-ExecutionPolicy',
-      'Bypass',
-      '-File',
-      SC.dir + '\\scanner.ps1',
-      SC.dir
-    ]);
-  } catch (e) {
-    SC.err = 'Could not start PowerShell: ' + e.message;
-    renderLiveBar();
-    return;
-  }
-  SC.w = w;
-  w.stdout.on('data', ch => {
-    SC.buf += ch;
-    let i;
-    while ((i = SC.buf.indexOf('\n')) >= 0) {
-      const ln = SC.buf.slice(0, i).trim();
-      SC.buf = SC.buf.slice(i + 1);
-      if (!ln.startsWith('@@')) continue;
+  if (!scanHooked) {
+    scanHooked = true;
+    d.scanner.onLine((gen, ln) => {
+      if (!(gen >= (SC.gen || 0))) return; // an answer from a reader that has since been restarted
+      SC.gen = gen;
       let m;
       try {
-        m = JSON.parse(ln.slice(2));
+        m = JSON.parse(ln);
       } catch (e) {
-        continue;
+        return;
       }
       onWorker(m);
+    });
+    d.scanner.onExit((gen, x) => {
+      if (gen !== SC.gen) return;
+      SC.w = null;
+      SC.hello = null;
+      for (const k in SC.pend) {
+        const p = SC.pend[k];
+        clearTimeout(p.t);
+        p.rej(new Error('the scanner stopped'));
+      }
+      SC.pend = {};
+      const tail = String((x && x.err) || '').replace(/\s+/g, ' ');
+      SC.err =
+        'The scanner stopped' +
+        (x && x.code != null ? ' (code ' + x.code + ')' : '') +
+        (tail ? ': ' + tail.slice(-200) : '.');
+      renderLiveBar();
+      if (++SC.restarts < 4) setTimeout(startWorker, 2500);
+    });
+  }
+  d.scanner.start().then(
+    gen => {
+      SC.gen = Math.max(SC.gen || 0, gen);
+      SC.w = { gen };
+    },
+    e => {
+      SC.err = 'Could not start PowerShell: ' + e.message;
+      renderLiveBar();
     }
-  });
-  w.stderr.on('data', ch => {
-    SC.errLog = (SC.errLog + ch).slice(-3000);
-  });
-  w.on('error', e => {
-    if (SC.w !== w) return;
-    SC.err = 'PowerShell would not start: ' + e.message;
-    renderLiveBar();
-  });
-  w.on('exit', code => {
-    if (SC.w !== w) return;
-    SC.w = null;
-    SC.hello = null;
-    for (const k in SC.pend) {
-      const p = SC.pend[k];
-      clearTimeout(p.t);
-      p.rej(new Error('the scanner stopped'));
-    }
-    SC.pend = {};
-    SC.err =
-      'The scanner stopped' +
-      (code != null ? ' (code ' + code + ')' : '') +
-      (SC.errLog ? ': ' + SC.errLog.replace(/\s+/g, ' ').slice(-200) : '.');
-    renderLiveBar();
-    if (++SC.restarts < 4) setTimeout(startWorker, 2500);
-  });
+  );
 }
 function onWorker(m) {
   if (m.hello) {
@@ -253,7 +231,7 @@ function wcmd(o, ms = 20000) {
       rej(new Error('the scanner took too long'));
     }, ms);
     SC.pend[id] = { res, rej, t };
-    SC.w.stdin.write(JSON.stringify(o) + '\n').catch(e => {
+    SC.desk.scanner.send(o).catch(e => {
       clearTimeout(t);
       delete SC.pend[id];
       rej(e);

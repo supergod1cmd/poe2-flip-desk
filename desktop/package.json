@@ -18,8 +18,12 @@
     "files": [
       "main.js",
       "preload.js",
+      "guard.js",
       "app/**/*",
       "icon.png"
+    ],
+    "asarUnpack": [
+      "app/scanner.ps1"
     ],
     "directories": {
       "output": "dist"

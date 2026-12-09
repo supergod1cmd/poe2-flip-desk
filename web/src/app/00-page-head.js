@@ -16,3 +16,13 @@ const slug = s =>
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/^-|-$/g, '');
 const uid = () => Math.random().toString(36).slice(2, 9);
+/* Text from outside the app (friends' readings, poe.ninja, poe2scout) is cut down to what item and
+   player names need: letters, digits, spaces and a few marks. Ids are lower-case words and dashes. */
+const cleanName = (s, max = 80) =>
+  String(s ?? '')
+    .normalize('NFC')
+    .replace(/[^\p{L}\p{N}\p{M} '’,.:()+&-]/gu, '')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, max);
+const idOk = id => typeof id === 'string' && /^[a-z0-9][a-z0-9-]{0,79}$/.test(id);

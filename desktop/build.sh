@@ -9,6 +9,7 @@ npm ci --no-audit --no-fund
 node make-app.mjs
 npm pkg set version="$V"
 npx electron-builder --win dir --x64
+test -f dist/win-unpacked/resources/app.asar.unpacked/app/scanner.ps1 || { echo "The screen reader was not unpacked next to the app"; exit 1; }
 node set-icon.mjs "dist/win-unpacked/PoE2 Flip Desk.exe" build-icon.ico "$V"
 makensis -V2 -DVERSION="$V" installer.nsi
 ls -la dist/*.exe

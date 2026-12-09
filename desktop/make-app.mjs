@@ -30,4 +30,9 @@ if (u || k) {
 }
 fs.mkdirSync(path.join(here, 'app'), { recursive: true });
 fs.writeFileSync(path.join(here, 'app', 'index.html'), html);
+// The screen reader ships next to the page (unpacked from app.asar, see package.json); the shell starts it.
+const ps1 = fs
+  .readFileSync(path.join(here, '..', 'web', 'src', 'scanner.ps1'), 'utf8')
+  .replace(/\r?\n/g, '\r\n');
+fs.writeFileSync(path.join(here, 'app', 'scanner.ps1'), ps1);
 console.log('desktop/app/index.html', html.length, 'bytes');
