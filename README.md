@@ -43,11 +43,10 @@ The installer is built automatically by GitHub Actions (see [Releases and CI](#r
 1. Install the tools once (PowerShell or Windows Terminal):
    ```powershell
    winget install OpenJS.NodeJS.LTS
-   winget install Python.Python.3.12
    winget install NSIS.NSIS
    winget install Git.Git
    ```
-   Or download them: [Node.js LTS](https://nodejs.org), [Python 3](https://www.python.org/downloads/) (tick *Add python.exe to PATH*), [NSIS](https://nsis.sourceforge.io/Download), [Git](https://git-scm.com/download/win). Close and reopen the terminal afterwards so it finds them.
+   Or download them: [Node.js LTS](https://nodejs.org), [NSIS](https://nsis.sourceforge.io/Download), [Git](https://git-scm.com/download/win). Close and reopen the terminal afterwards so it finds them.
 2. Get the code:
    ```powershell
    git clone https://github.com/supergod1cmd/poe2-flip-desk.git
@@ -59,18 +58,18 @@ The installer is built automatically by GitHub Actions (see [Releases and CI](#r
    ```
    The installer appears in `desktop\dist\PoE2 Flip Desk Setup 1.0.2.exe`. Leave out `-Version` to use the version in `desktop\package.json`.
 
-To try the app without building an installer: `cd desktop`, `npm ci`, `py ..\web\build.py`, `py make_app.py`, `npx electron .`
+To try the app without building an installer: `cd desktop`, `npm ci`, `npm start`.
 
 ### Building on Linux or macOS
 
-Requirements: Node 18+, Python 3 and NSIS (`apt install nsis` / `brew install makensis`).
+Requirements: Node 18+ and NSIS (`apt install nsis` / `brew install makensis`).
 
 ```sh
 cd desktop
 ./build.sh 1.0.2          # → desktop/dist/PoE2 Flip Desk Setup 1.0.2.exe
 ```
 
-Only the web part (single HTML file): `python3 web/build.py` → `web/dist/index.html`
+Only the web part (single HTML file): `node web/build.mjs` → `web/dist/index.html`
 
 ### Your own group's installer
 
@@ -88,7 +87,7 @@ powershell -ExecutionPolicy Bypass -File desktop\build.ps1
 
 [`.github/workflows/build.yml`](.github/workflows/build.yml) runs on GitHub's machines:
 
-- **Every push to `main` and every pull request:** a smoke test (the app runs in Electron on Linux with a stand-in for the screen reader), then a Windows build. The installer can be downloaded from the run's **Artifacts** for 14 days.
+- **Every push to `main` and every pull request:** the tests (see below) on Linux, then a Windows build. The installer can be downloaded from the run's **Artifacts** for 14 days.
 - **A version tag `vX.Y.Z`:** the same, and then the installer and its SHA-256 checksum are published as a GitHub release with notes generated from the commits. Installed apps pick it up automatically; the updater only installs releases that have the checksum file, so always release through this pipeline.
 
 To release a new version, either:
@@ -100,12 +99,50 @@ The tag sets the version shown in the app and the installer; `desktop/package.js
 
 ## How it's put together
 
-- `web/src.html`: the whole app (UI, maths, and the PowerShell screen reader it writes to disk and runs). The same file also runs as an installed Claude artifact.
-- `desktop/main.js`, `desktop/preload.js`: an Electron shell that gives the page the few desktop features it needs: files in the data folder, the PowerShell helper process, the global hotkey, and opening folders.
-- `desktop/installer.nsi`: per-user NSIS installer. `desktop/build.ps1` (Windows) and `desktop/build.sh` (Linux/macOS) run the whole build.
-- `desktop/test/`: `smoke.js` runs the app with `mock-scanner.js` standing in for the PowerShell helper; `update-test.js` runs the updater against a local stand-in for GitHub (good and tampered downloads). Both run on Linux/macOS: `npm install --no-save playwright-core`, then `xvfb-run -a node test/smoke.js`.
+The app is one web page (it also runs as an installed Claude artifact) wrapped in a small Electron shell. The page's source is split into files and stitched back into a single HTML file by `web/build.mjs`, in the order listed in `web/src/manifest.json`. The files share one scope, so a function in one file can use any other.
 
-`web/assets/hava-nagila.mp3` is the music for the Jewish look. An optional local sprite of the 12 base currency icons (`web/local/sprite.b64`, not in the repo, see `web/build.py`) can be built in; without it the app shows icons downloaded at runtime.
+```
+web/
+  build.mjs              builds web/dist/index.html (no dependencies)
+  assets/hava-nagila.mp3 music for the Jewish look
+  src/
+    page.html            the outer page; markers show where the parts go
+    manifest.json        build order
+    scanner.ps1          the Windows screen reader (OCR); the app writes it to disk and runs it
+    css/                 the stylesheet: base, header, icons, tables, reforge, modal, looks
+    template/            the screens, one file per tab
+    app/                 the app, one file per feature, e.g.
+      01-catalogue.js      items, gold fees, recipes and reforge odds
+      02-state.js          saved state, the clean-start cut-off
+      10-recipes.js, 11-reforge.js, 14-gems.js, 24-market-making.js, 29-trends.js, 30-links.js …
+      15-live-reader.js, 16-screen-reading.js, 27-digit-reader.js   reading the exchange from the screen
+      18-desktop.js, 19-updates.js, 23-sharing.js                    desktop features, updates, Supabase
+desktop/
+  main.js, preload.js    Electron shell: data folder, the PowerShell helper, the global hotkey, updates
+  make-app.mjs           builds the web app into desktop/app/ (optionally with a group invite)
+  installer.nsi          per-user NSIS installer
+  build.ps1, build.sh    the whole installer build (Windows / Linux, macOS)
+  test/                  the tests
+```
+
+### Tests
+
+```sh
+cd desktop
+npm ci
+npm test
+```
+
+`npm test` runs four files in Electron, with `test/mock-scanner.js` standing in for the PowerShell helper so they work without Windows (on Linux without a screen it uses `xvfb-run`):
+
+- `smoke.js`: the app starts, the helper answers, the hotkey registers, no errors.
+- `update-test.js`: the updater against a local stand-in for GitHub; a good download is installed, a tampered one refused.
+- `icons.test.js`: without the built-in icon sprite, the base orbs, catalysts etc. get downloaded pictures.
+- `maths.test.js`: prices of the base currencies, recipe margins, reforge odds and bench value, market-making order sizes, the 90% / 95% gem numbers (checked against an independent simulation) and the clean-start cut-off for shared readings.
+
+### Code style
+
+JavaScript and CSS are formatted with [Prettier](https://prettier.io) (`.prettierrc.json`): `npx prettier --write "web/src/**/*.{js,css}" "desktop/*.{js,mjs}"`. The HTML parts are left as written, because whitespace there can change how the page looks.
 
 ## Data sources and credits
 

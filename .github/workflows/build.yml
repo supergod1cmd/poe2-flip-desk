@@ -20,7 +20,7 @@ concurrency:
 
 jobs:
   smoke-test:
-    name: Smoke test (Linux, stand-in screen reader)
+    name: Tests (Linux, stand-in screen reader)
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -30,25 +30,14 @@ jobs:
           node-version: 20
           cache: npm
           cache-dependency-path: desktop/package-lock.json
-      - uses: actions/setup-python@v5
-        with:
-          python-version: '3.12'
-      - name: Build the web app
-        run: python web/build.py
       - name: Install dependencies
         working-directory: desktop
-        run: |
-          npm ci --no-audit --no-fund
-          npm install --no-save --no-audit --no-fund playwright-core@1
-          python make_app.py
-      - name: Run the app in Electron
+        run: npm ci --no-audit --no-fund
+      - name: Run the tests (smoke, updater, maths)
         working-directory: desktop
         run: |
           command -v xvfb-run >/dev/null || (sudo apt-get update && sudo apt-get install -y xvfb)
-          xvfb-run -a node test/smoke.js
-      - name: Test the updater (local stand-in for GitHub)
-        working-directory: desktop
-        run: xvfb-run -a node test/update-test.js
+          npm test
 
   windows:
     name: Windows installer
@@ -64,9 +53,6 @@ jobs:
           node-version: 20
           cache: npm
           cache-dependency-path: desktop/package-lock.json
-      - uses: actions/setup-python@v5
-        with:
-          python-version: '3.12'
       - name: Install NSIS
         shell: pwsh
         run: |

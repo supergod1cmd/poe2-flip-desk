@@ -7,7 +7,10 @@
   "main": "main.js",
   "private": true,
   "scripts": {
-    "start": "electron ."
+    "start": "node make-app.mjs && electron .",
+    "build:web": "node ../web/build.mjs",
+    "app": "node make-app.mjs",
+    "test": "node test/run-all.mjs"
   },
   "build": {
     "appId": "com.codog.poe2flipdesk",
@@ -47,6 +50,7 @@
     "electron": "^33.4.11",
     "electron-builder": "^25.1.8",
     "pe-library": "^2.0.3",
+    "playwright-core": "^1.65.2",
     "resedit": "^2.0.3"
   },
   "license": "MIT",
