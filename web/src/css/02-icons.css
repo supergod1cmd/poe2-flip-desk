@@ -1,0 +1,49 @@
+/* icons */
+.icw {
+  position: relative;
+  display: inline-block;
+  width: var(--z);
+  height: var(--z);
+  flex: none;
+  vertical-align: middle;
+}
+.ic {
+  display: block;
+  width: var(--z);
+  height: var(--z);
+  border-radius: 6px;
+  object-fit: contain;
+}
+.ic.s {
+  background-image: url(data:image/webp;base64,__SPRITE__);
+  background-repeat: no-repeat;
+  background-size: calc(var(--z) * 12) calc(var(--z) * 13);
+  background-position: calc(var(--i) * var(--z) * -1) calc(var(--j) * var(--z) * -1);
+}
+.ic.l {
+  background: var(--icbg);
+  color: var(--gold);
+  font:
+    700 calc(var(--z) * 0.5)/var(--z) 'Alegreya SC',
+    serif;
+  text-align: center;
+  border: 1px solid var(--line);
+}
+.bd {
+  position: absolute;
+  right: -4px;
+  bottom: -3px;
+  font:
+    700 10px/1 Inter,
+    sans-serif;
+  padding: 2px 3px;
+  border-radius: 4px;
+  background: var(--bdbg);
+  border: 1px solid var(--goldd);
+  color: var(--gold);
+}
+.bd-P {
+  background: var(--pbg);
+  border-color: var(--pb);
+  color: var(--pink);
+}
