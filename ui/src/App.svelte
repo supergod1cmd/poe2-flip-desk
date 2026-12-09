@@ -9,6 +9,9 @@
   import Data from './views/Data.svelte';
   import Recipes from './views/Recipes.svelte';
   import Reforge from './views/Reforge.svelte';
+  import Gems from './views/Gems.svelte';
+  import Trends from './views/Trends.svelte';
+  import Links from './views/Links.svelte';
 
   let err = $state('');
   app
@@ -26,7 +29,7 @@
     <Header />
     <RatesStrip />
     <main>
-      {#if app.view === 'data'}<Data />{:else if app.view === 'recipes'}<Recipes />{:else if app.view === 'reforge'}<Reforge />{:else}<section class="view"><p class="small mute">This tab is being rebuilt.</p></section>{/if}
+      {#if app.view === 'data'}<Data />{:else if app.view === 'recipes'}<Recipes />{:else if app.view === 'reforge'}<Reforge />{:else if app.view === 'gems'}<Gems />{:else if app.view === 'trends'}<Trends />{:else if app.view === 'links'}<Links />{:else}<section class="view"><p class="small mute">This tab is being rebuilt.</p></section>{/if}
     </main>
     <Modal />
     <Toast />
