@@ -37,8 +37,16 @@ const fs = require('fs'),
     }, ids);
     if (r.img.length === ids.length) break;
   }
+  // the app saves icons.json when its download loop ends, a moment after the pictures appear
   const file = path.join(home, 'PoE2 Flip Desk', 'icons.json');
-  const saved = fs.existsSync(file) ? Object.keys(JSON.parse(fs.readFileSync(file, 'utf8'))) : [];
+  let saved = [];
+  for (let i = 0; i < 30; i++) {
+    try {
+      saved = Object.keys(JSON.parse(fs.readFileSync(file, 'utf8')));
+    } catch (e) {}
+    if (ids.every(id => saved.includes(id))) break;
+    await w.waitForTimeout(500);
+  }
   await app.close();
   console.log(
     JSON.stringify(
