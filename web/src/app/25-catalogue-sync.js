@@ -63,9 +63,13 @@ async function iconsFetch() {
   if (SC.iconBusy || SC.mode !== 'app' || !SC.w || !SC.dir || SC.iconHost >= ICON_HOSTS.length) return;
   await iconsLoad();
   SC.iconFail = SC.iconFail || new Set();
-  const todo = Object.keys(CATIMG).filter(
-    id => !ICONS[id] && !SC.iconFail.has(id) && item(id) && String(item(id).icon).startsWith('n:')
-  );
+  // Downloaded pictures for catalogue items ('n:'), and for the items that use the built-in
+  // sprite ('s:') when this build has no sprite (the public build leaves the game's artwork out).
+  const wants = id => {
+    const ic = String((item(id) || {}).icon || '');
+    return ic.startsWith('n:') || (!HAS_SPRITE && ic.startsWith('s:'));
+  };
+  const todo = Object.keys(CATIMG).filter(id => !ICONS[id] && !SC.iconFail.has(id) && wants(id));
   if (!todo.length) return;
   SC.iconBusy = true;
   SC.iconHost = SC.iconHost || 0;
@@ -108,5 +112,19 @@ async function iconsFetch() {
     SC.iconBusy = false;
     await iconsSave();
     renderView();
+    pxSoon();
   }
+}
+
+/* Without the built-in sprite, make sure its items get downloaded pictures: once the helper is
+   ready, fetch poe.ninja's item list (it is not kept between sessions) if any picture is missing. */
+async function iconsEnsure() {
+  if (HAS_SPRITE || SC.mode !== 'app' || !SC.w) return;
+  await iconsLoad();
+  const missing = st.items.some(i => String(i.icon || '').startsWith('s:') && !ICONS[i.id]);
+  if (!missing) return;
+  if (Object.keys(CATIMG).length) return iconsFetch();
+  if (SC.iconCatTried) return;
+  SC.iconCatTried = true;
+  ninjaUpdate(false, true);
 }

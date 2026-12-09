@@ -133,10 +133,11 @@ npm ci
 npm test
 ```
 
-`npm test` runs three files in Electron, with `test/mock-scanner.js` standing in for the PowerShell helper so they work without Windows (on Linux without a screen it uses `xvfb-run`):
+`npm test` runs four files in Electron, with `test/mock-scanner.js` standing in for the PowerShell helper so they work without Windows (on Linux without a screen it uses `xvfb-run`):
 
 - `smoke.js`: the app starts, the helper answers, the hotkey registers, no errors.
 - `update-test.js`: the updater against a local stand-in for GitHub; a good download is installed, a tampered one refused.
+- `icons.test.js`: without the built-in icon sprite, the base orbs, catalysts etc. get downloaded pictures.
 - `maths.test.js`: prices of the base currencies, recipe margins, reforge odds and bench value, market-making order sizes, the 90% / 95% gem numbers (checked against an independent simulation) and the clean-start cut-off for shared readings.
 
 ### Code style

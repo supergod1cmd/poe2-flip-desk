@@ -6,7 +6,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
-const tests = ['smoke.js', 'update-test.js', 'maths.test.js'];
+const tests = ['smoke.js', 'update-test.js', 'maths.test.js', 'icons.test.js'];
 const needX = process.platform === 'linux' && !process.env.DISPLAY;
 const run = (cmd, args) => spawnSync(cmd, args, { stdio: 'inherit', cwd: path.join(here, '..') }).status;
 

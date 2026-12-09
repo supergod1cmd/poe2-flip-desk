@@ -228,6 +228,7 @@ function onWorker(m) {
     SC.hello = m;
     SC.restarts = 0;
     if (sbOn()) setTimeout(() => sharePoll(), 800);
+    if (!HAS_SPRITE) setTimeout(() => iconsEnsure(), 1500);
     if (!m.ocr)
       SC.err =
         'Windows text recognition is not available (' +

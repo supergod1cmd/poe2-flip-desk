@@ -676,6 +676,8 @@ window.__fd = {
     return st;
   },
   // for the tests in desktop/test/
+  icon,
+  ICONS_HAS_SPRITE: HAS_SPRITE,
   each,
   conv,
   gemConf,

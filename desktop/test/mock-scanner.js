@@ -38,6 +38,32 @@ rl.createInterface({ input: process.stdin })
       fs.writeFileSync(c.file.replace(/\\/g, '/'), body);
       return send({ id: c.id, code: c.method === 'GET' ? 200 : 201 });
     }
+    if (c.op === 'get' && /poe\.ninja\/poe2\/api\/economy\/leagues/.test(c.url)) {
+      fs.writeFileSync(c.file.replace(/\\/g, '/'), JSON.stringify([{ id: 'Test League' }]));
+      return send({ id: c.id, ok: 1 });
+    }
+    if (c.op === 'get' && /poe\.ninja\/poe2\/api\/economy\/exchange/.test(c.url)) {
+      // a small stand-in for poe.ninja's item list, enough for the icon test
+      const it = n => ({
+        id: n.toLowerCase().replace(/\W+/g, '-'),
+        name: n,
+        image: '/test/' + n.replace(/\W+/g, '') + '.png'
+      });
+      const body = {
+        core: { items: ['Divine Orb', 'Chaos Orb', 'Exalted Orb'].map(it), rates: {}, primary: 'divine' },
+        items: ['Orb of Annulment', 'Flesh Catalyst'].map(it),
+        lines: []
+      };
+      fs.writeFileSync(c.file.replace(/\\/g, '/'), JSON.stringify(body));
+      return send({ id: c.id, ok: 1 });
+    }
+    if (c.op === 'getb') {
+      // a 1x1 placeholder PNG instead of downloading a real picture
+      const png =
+        'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
+      fs.writeFileSync(c.file.replace(/\\/g, '/'), Buffer.from(png, 'base64'));
+      return send({ id: c.id, ok: 1 });
+    }
     if (c.op === 'quit') process.exit(0);
     send({ id: c.id, err: 'mock: ' + c.op + ' not supported' });
   })
