@@ -34,32 +34,73 @@ Use the **publishable** key only, never the secret key.
 
 ## Building from source
 
-Requirements: Node 18+, Python 3, and [NSIS](https://nsis.sourceforge.io) (`makensis`) for the installer.
+The installer is built automatically by GitHub Actions (see [Releases and CI](#releases-and-ci)), so you only need this to build it yourself.
+
+### Building on Windows
+
+1. Install the tools once (PowerShell or Windows Terminal):
+   ```powershell
+   winget install OpenJS.NodeJS.LTS
+   winget install Python.Python.3.12
+   winget install NSIS.NSIS
+   winget install Git.Git
+   ```
+   Or download them: [Node.js LTS](https://nodejs.org), [Python 3](https://www.python.org/downloads/) (tick *Add python.exe to PATH*), [NSIS](https://nsis.sourceforge.io/Download), [Git](https://git-scm.com/download/win). Close and reopen the terminal afterwards so it finds them.
+2. Get the code:
+   ```powershell
+   git clone https://github.com/supergod1cmd/poe2-flip-desk.git
+   cd poe2-flip-desk
+   ```
+3. Build:
+   ```powershell
+   powershell -ExecutionPolicy Bypass -File desktop\build.ps1 -Version 1.0.2
+   ```
+   The installer appears in `desktop\dist\PoE2 Flip Desk Setup 1.0.2.exe`. Leave out `-Version` to use the version in `desktop\package.json`.
+
+To try the app without building an installer: `cd desktop`, `npm ci`, `py ..\web\build.py`, `py make_app.py`, `npx electron .`
+
+### Building on Linux or macOS
+
+Requirements: Node 18+, Python 3 and NSIS (`apt install nsis` / `brew install makensis`).
 
 ```sh
 cd desktop
-./build.sh 1.0.1          # → desktop/dist/PoE2 Flip Desk Setup 1.0.1.exe
+./build.sh 1.0.2          # → desktop/dist/PoE2 Flip Desk Setup 1.0.2.exe
 ```
 
-Only the web part (single HTML file):
+Only the web part (single HTML file): `python3 web/build.py` → `web/dist/index.html`
 
-```sh
-python3 web/build.py      # → web/dist/index.html
+### Your own group's installer
+
+To build an installer that connects to your Supabase project automatically, set two environment variables before building:
+
+```powershell
+$env:PFD_SUPABASE_URL = "https://xxxx.supabase.co"
+$env:PFD_SUPABASE_KEY = "sb_publishable_..."
+powershell -ExecutionPolicy Bypass -File desktop\build.ps1
 ```
 
-To build an installer for your own group that connects to your Supabase project automatically:
+(`PFD_SUPABASE_URL=... PFD_SUPABASE_KEY=... ./build.sh` on Linux/macOS.) Keep such installers private: anyone who has one can use your group. Never put these values in the repository or in GitHub Actions for public releases.
 
-```sh
-PFD_SUPABASE_URL=https://xxxx.supabase.co PFD_SUPABASE_KEY=sb_publishable_... ./build.sh 1.0.1
-```
+## Releases and CI
 
-Keep such installers private: anyone who has one can use your group.
+[`.github/workflows/build.yml`](.github/workflows/build.yml) runs on GitHub's machines:
 
-### How it's put together
+- **Every push to `main` and every pull request:** a smoke test (the app runs in Electron on Linux with a stand-in for the screen reader), then a Windows build. The installer can be downloaded from the run's **Artifacts** for 14 days.
+- **A version tag `vX.Y.Z`:** the same, and then the installer and its SHA-256 checksum are published as a GitHub release with notes generated from the commits.
+
+To release a new version, either:
+
+- on GitHub: **Releases → Draft a new release → Choose a tag →** type e.g. `v1.0.2` → **Create new tag → Publish release**. The installer is attached about 10–15 minutes later; or
+- from a terminal: `git tag v1.0.2` then `git push origin v1.0.2`.
+
+The tag sets the version shown in the app and the installer; `desktop/package.json` doesn't need editing.
+
+## How it's put together
 
 - `web/src.html`: the whole app (UI, maths, and the PowerShell screen reader it writes to disk and runs). The same file also runs as an installed Claude artifact.
 - `desktop/main.js`, `desktop/preload.js`: an Electron shell that gives the page the few desktop features it needs: files in the data folder, the PowerShell helper process, the global hotkey, and opening folders.
-- `desktop/installer.nsi`: per-user NSIS installer.
+- `desktop/installer.nsi`: per-user NSIS installer. `desktop/build.ps1` (Windows) and `desktop/build.sh` (Linux/macOS) run the whole build.
 - `desktop/test/mock-scanner.js`: a stand-in for the PowerShell helper so the app can be exercised on Linux/macOS.
 
 `web/assets/hava-nagila.mp3` is the music for the Jewish look. An optional local sprite of the 12 base currency icons (`web/local/sprite.b64`, not in the repo, see `web/build.py`) can be built in; without it the app shows icons downloaded at runtime.

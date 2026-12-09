@@ -1,0 +1,116 @@
+name: Build and release
+
+# main / pull requests: smoke test + Windows installer (downloadable from the run)
+# tag vX.Y.Z (pushed, or created with a published GitHub release): also publishes the release
+on:
+  push:
+    branches: [main]
+    tags: ['v*.*.*']
+  pull_request:
+  release:
+    types: [published]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ !startsWith(github.ref, 'refs/tags/') }}
+
+jobs:
+  smoke-test:
+    name: Smoke test (Linux, stand-in screen reader)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+          cache-dependency-path: desktop/package-lock.json
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Build the web app
+        run: python web/build.py
+      - name: Install dependencies
+        working-directory: desktop
+        run: |
+          npm ci --no-audit --no-fund
+          npm install --no-save --no-audit --no-fund playwright-core@1
+          python make_app.py
+      - name: Run the app in Electron
+        working-directory: desktop
+        run: |
+          command -v xvfb-run >/dev/null || (sudo apt-get update && sudo apt-get install -y xvfb)
+          xvfb-run -a node test/smoke.js
+
+  windows:
+    name: Windows installer
+    needs: smoke-test
+    runs-on: windows-latest
+    timeout-minutes: 40
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+          cache-dependency-path: desktop/package-lock.json
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install NSIS
+        shell: pwsh
+        run: |
+          if (-not (Test-Path "${env:ProgramFiles(x86)}\NSIS\makensis.exe")) { choco install nsis -y --no-progress }
+      - name: Work out the version
+        id: ver
+        shell: pwsh
+        run: |
+          if ($env:GITHUB_REF -like 'refs/tags/v*') { $v = $env:GITHUB_REF_NAME.TrimStart('v') }
+          else { $v = (Get-Content desktop/package.json -Raw | ConvertFrom-Json).version }
+          if ($v -notmatch '^\d+\.\d+\.\d+$') { throw "Tag must look like v1.2.3 (got '$v')" }
+          "version=$v" >> $env:GITHUB_OUTPUT
+      - name: Build the installer
+        shell: pwsh
+        run: ./desktop/build.ps1 -Version ${{ steps.ver.outputs.version }}
+      - name: Name and checksum
+        id: sum
+        shell: pwsh
+        run: |
+          $v = '${{ steps.ver.outputs.version }}'
+          $name = "PoE2-Flip-Desk-Setup-$v.exe"
+          Copy-Item "desktop/dist/PoE2 Flip Desk Setup $v.exe" "desktop/dist/$name"
+          $h = (Get-FileHash "desktop/dist/$name" -Algorithm SHA256).Hash.ToLower()
+          "$h  $name" | Out-File -Encoding ascii "desktop/dist/$name.sha256"
+          "file=$name" >> $env:GITHUB_OUTPUT
+          "sha=$h" >> $env:GITHUB_OUTPUT
+      - uses: actions/upload-artifact@v4
+        with:
+          name: PoE2-Flip-Desk-Setup-${{ steps.ver.outputs.version }}
+          path: |
+            desktop/dist/${{ steps.sum.outputs.file }}
+            desktop/dist/${{ steps.sum.outputs.file }}.sha256
+          retention-days: 14
+      - name: Release notes
+        if: startsWith(github.ref, 'refs/tags/v')
+        shell: pwsh
+        run: |
+          $t = Get-Content .github/release-notes.md -Raw
+          $t = $t.Replace('@VERSION@', '${{ steps.ver.outputs.version }}').Replace('@SHA256@', '${{ steps.sum.outputs.sha }}')
+          Set-Content -Path release-body.md -Value $t -Encoding utf8
+      - name: Publish the GitHub release
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          name: PoE2 Flip Desk ${{ steps.ver.outputs.version }}
+          body_path: release-body.md
+          generate_release_notes: true
+          files: |
+            desktop/dist/${{ steps.sum.outputs.file }}
+            desktop/dist/${{ steps.sum.outputs.file }}.sha256
