@@ -14,6 +14,8 @@
   import Links from './views/Links.svelte';
   import Live from './views/Live.svelte';
   import { live } from './lib/live.svelte';
+  import { updates, closeHandshake } from './lib/updates.svelte';
+  import UpdateBar from './parts/UpdateBar.svelte';
 
   let err = $state('');
   app
@@ -21,6 +23,8 @@
     .then(() => {
       applySkin(false);
       live.start();
+      updates.start();
+      closeHandshake();
     })
     .catch(e => (err = String(e)));
   $effect(() => {
@@ -36,6 +40,7 @@
     <main>
       {#if app.view === 'live'}<Live />{:else if app.view === 'data'}<Data />{:else if app.view === 'recipes'}<Recipes />{:else if app.view === 'reforge'}<Reforge />{:else if app.view === 'gems'}<Gems />{:else if app.view === 'trends'}<Trends />{:else if app.view === 'links'}<Links />{/if}
     </main>
+    <UpdateBar />
     <Modal />
     <Toast />
   {/if}

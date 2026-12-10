@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Refreshes web/src/data/icon-urls.json: item id -> address of its picture on the game's image
+// Refreshes core/src/data/icon-urls.json: item id -> address of its picture on the game's image
 // server (web.poecdn.com). Only addresses are stored; the app fetches and caches the pictures.
 //
 //   node tools/update-icons.mjs                     ask poe2scout and poe.ninja (needs internet)
@@ -11,7 +11,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
-const OUT = path.join(here, '..', 'web', 'src', 'data', 'icon-urls.json');
+const OUT = path.join(here, '..', 'core', 'src', 'data', 'icon-urls.json');
 const HOST = 'https://web.poecdn.com';
 const UA = 'PoE2FlipDesk icon list (https://github.com/supergod1cmd/poe2-flip-desk)';
 const NINJA_TYPES = [

@@ -20,6 +20,10 @@ const COMMANDS: &[&str] = &[
     "hotkey_set",
     "open_link",
     "open_captures",
+    "update_check",
+    "update_state",
+    "update_install",
+    "app_quit",
 ];
 
 fn main() {

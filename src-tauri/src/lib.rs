@@ -8,6 +8,7 @@ mod import;
 mod net;
 mod paths;
 mod reader;
+mod update;
 
 use paths::Paths;
 use rusqlite::Connection;
@@ -230,6 +231,28 @@ async fn scan_notes(d: D<'_>, n: u32) -> R<String> {
     work(&d, move |d| d.reader.notes(n)).await
 }
 
+// ---- updates and closing ----
+#[tauri::command]
+async fn update_check(app: AppHandle) -> update::UpdPublic {
+    update::check(app).await
+}
+#[tauri::command]
+fn update_state(app: AppHandle) -> update::UpdPublic {
+    update::state(&app)
+}
+#[tauri::command]
+fn update_install(app: AppHandle) -> bool {
+    update::install(&app, true)
+}
+/// The page has saved the desk: close (installing a waiting update quietly, as 1.0.x did).
+#[tauri::command]
+fn app_quit(app: AppHandle) {
+    if update::is_ready(&app) {
+        update::install(&app, false);
+    }
+    app.exit(0);
+}
+
 // ---- hotkey, links, folders ----
 #[tauri::command]
 fn hotkey_set(app: AppHandle, key: String) -> R<()> {
@@ -307,6 +330,20 @@ pub fn run() {
                 })
                 .build(),
         )
+        .plugin(tauri_plugin_updater::Builder::new().build())
+        .manage(update::Upd::default())
+        .on_window_event(|w, ev| {
+            // closing: let the page save first (it answers with app_quit); close anyway after 3 s
+            if let tauri::WindowEvent::CloseRequested { api, .. } = ev {
+                api.prevent_close();
+                let app = w.app_handle().clone();
+                let _ = app.emit_to("main", "closing", ());
+                std::thread::spawn(move || {
+                    std::thread::sleep(std::time::Duration::from_secs(3));
+                    app.exit(0);
+                });
+            }
+        })
         .register_asynchronous_uri_scheme_protocol("pfd-icon", |ctx, req, responder| {
             let Some(icons) = ctx
                 .app_handle()
@@ -366,7 +403,11 @@ pub fn run() {
             scan_notes,
             hotkey_set,
             open_link,
-            open_captures
+            open_captures,
+            update_check,
+            update_state,
+            update_install,
+            app_quit
         ])
         .run(tauri::generate_context!())
         .expect("error while running PoE2 Flip Desk");

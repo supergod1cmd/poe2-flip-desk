@@ -26,6 +26,10 @@
     "allow-scan-notes",
     "allow-hotkey-set",
     "allow-open-link",
-    "allow-open-captures"
+    "allow-open-captures",
+    "allow-update-check",
+    "allow-update-state",
+    "allow-update-install",
+    "allow-app-quit"
   ]
 }
