@@ -1,6 +1,7 @@
-<!-- Recipes: buy inputs, convert, sell outputs. Every route is checked (Ex/Chaos in, Ex/Chaos out, best mix). -->
+<!-- Currency Desk → Recipes: buy inputs, convert, sell outputs. Every route is checked (Ex/Chaos in, Ex/Chaos out,
+     best mix), with the prices you read in the last hour. Recipes that pay on outside prices are on Overview. -->
 <script lang="ts">
-  import { cls, fnum, num, pct, recCalc, recPG, sortRecipes, tplRecipes } from '@pfd/core';
+  import { cls, fnum, freshDesk, num, pct, recCalc, recPG, sortRecipes, tplRecipes } from '@pfd/core';
   import { app } from '../lib/app.svelte';
   import Icon from '../parts/Icon.svelte';
   import RatioBox from '../parts/RatioBox.svelte';
@@ -8,12 +9,15 @@
 
   const rows = $derived.by(() => {
     void app.ver;
-    const d = app.desk,
-      B = d.bankEx();
+    void app.clock;
+    // numbers from your readings of the last hour; the price boxes edit your desk
+    const D = app.desk,
+      d = freshDesk(D),
+      B = D.bankEx();
     return sortRecipes(d, app.st.recipes, app.st.recSort || 'm').map((rc: any) => {
       const c = recCalc(d, rc);
       const open = !!app.st.open['r' + rc.id];
-      const ids = open ? [...new Set([...rc.inputs, ...rc.outputs].map((x: any) => x.id))].map(id => d.item(id)).filter(Boolean) : [];
+      const ids = open ? [...new Set([...rc.inputs, ...rc.outputs].map((x: any) => x.id))].map(id => D.item(id)).filter(Boolean) : [];
       const all = (['ee', 'ec', 'ce', 'cc', 'mix'] as const).filter(k => isFinite(c.M[k]));
       const top = all.sort((a, b) => c.M[b] - c.M[a])[0];
       return { rc, c, open, ids, top, g: c.miss.length ? null : recPG(d, rc), n: Math.floor(B / c.cost) };
@@ -40,11 +44,11 @@
       >{:else}<span class="dim small">no price</span>{/if}
   </div>{/snippet}
 
-<section class="view" id="v-recipes">
-  <h2>Recipes: buy inputs, convert, sell outputs</h2>
-  <p class="mute">
-    Every route is checked: inputs bought with Exalted or Chaos, outputs sold for Exalted or Chaos, plus the best mix. Open a row to enter
-    the prices it needs.
+<div id="liveRecipes">
+  <p class="mute" style="max-width:90ch">
+    Buy inputs, convert, sell outputs. Every route is checked: inputs bought with Exalted or Chaos, outputs sold for Exalted or Chaos, plus the best
+    mix. The numbers use the prices you read in the last hour; recipes that pay on GGG's prices are on <a href="#overview">Overview → To check</a>.
+    Open a row to see or type the prices it needs.
   </p>
   <div class="bar">
     <button class="btn pri" onclick={() => app.open(RecipeEditor, { id: null })}>+ New recipe</button><button class="btn" onclick={tplAdd}
@@ -87,7 +91,7 @@
             >
             {#if c.miss.length}
               <td class="n" data-l="Cost"></td><td class="n" data-l="Value"></td><td class="n" data-l="Margin"
-                ><span class="small dim">needs prices: {c.miss.slice(0, 3).join(', ')}{c.miss.length > 3 ? '…' : ''}</span></td
+                ><span class="small dim">not read in the last hour: {c.miss.slice(0, 3).join(', ')}{c.miss.length > 3 ? '…' : ''}</span></td
               ><td class="n" data-l="Profit / craft"></td><td class="n" data-l="Per trade"></td>
             {:else}
               <td class="n" data-l="Cost">{money(c.cost)}</td><td class="n" data-l="Value">{money(c.val)}</td><td class="n" data-l="Margin"
@@ -156,4 +160,4 @@
       </tbody>
     </table>
   </div>
-</section>
+</div>

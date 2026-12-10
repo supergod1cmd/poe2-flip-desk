@@ -1,4 +1,4 @@
-// Market making (Live → Market making): place your own buy and sell orders inside the gap, sized in
+// Arbitrage (Currency Desk → Arbitrage): place your own buy and sell orders inside the gap, sized in
 // whole units, checked against GGG's public hourly Currency Exchange summary. Ported from 1.0.x
 // 24-market-making.js. The hourly data is fetched by the desktop side and passed in as `GGData`.
 import { BASE, perK, type Desk } from './desk.ts';

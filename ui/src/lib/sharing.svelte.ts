@@ -8,7 +8,7 @@ import * as api from './api';
 
 class Sharing {
   busy = false;
-  /** the last problem, shown on Live until the next good poll */
+  /** the last problem, shown on Currency Desk until the next good poll */
   err = $state('');
 
   on() {

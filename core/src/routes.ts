@@ -274,7 +274,7 @@ export function walkTxt(L: Level[], n: number, out: boolean): string {
   return parts.join(', then ');
 }
 
-/** The Live table: every priced currency with its best routes (best first, by margin or by gold). */
+/** The Flips table (Currency Desk → Flips): every priced currency with its best routes (best first, by margin or by gold). */
 export function liveRows(d: Desk): { it: Item; br: BestRoutes }[] {
   const st = d.st;
   const out: { it: Item; br: BestRoutes }[] = [];

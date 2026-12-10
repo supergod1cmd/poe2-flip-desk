@@ -18,13 +18,13 @@ A tag build stops with a clear message if the public key is missing, and signing
 
 ## Each release
 
-1. Set the version in `package.json` (e.g. `1.1.0`) and merge to `main`.
-2. Publish: **Releases → Draft a new release → Choose a tag →** `v1.1.0` **→ Create new tag → Publish release** (or `git tag v1.1.0 && git push origin v1.1.0`).
+1. Merge what you want to release to `main`.
+2. Publish: **Releases → Draft a new release → Choose a tag →** `v1.2.0` **→ Create new tag → Publish release** (or `git tag v1.2.0 && git push origin v1.2.0`).
 3. About 20 minutes later the workflow has attached:
-   - `PoE2-Flip-Desk-Setup-1.1.0.exe` and `.sha256` (the names 1.0.x's updater looks for)
-   - `PoE2-Flip-Desk-Setup-1.1.0.exe.sig` and `latest.json` (what 1.1's updater checks)
+   - `PoE2-Flip-Desk-Setup-1.2.0.exe` and `.sha256` (the names 1.0.x's updater looks for)
+   - `PoE2-Flip-Desk-Setup-1.2.0.exe.sig` and `latest.json` (what 1.1's updater checks)
 
-The tag and `package.json` must agree, or the build stops.
+The tag decides the version: `v1.2.0` builds version 1.2.0 into the app, whatever `package.json` says (the build changes it only for itself, so `package.json` on GitHub can be behind). The tag must look like `v1.2.3` and be higher than the last release, or the apps out there won't take it as an update.
 
 ## How 1.0.x moves to 1.1
 

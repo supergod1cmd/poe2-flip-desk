@@ -1026,7 +1026,7 @@ td.n > div.tline {
     font-size: 14px;
   }
 }
-/* Arbitrage, Flip and "To check" */
+/* Currency Desk → Overview */
 .ckchain {
   display: inline-flex;
   align-items: center;
@@ -1041,21 +1041,57 @@ td.n > div.tline {
 .ggline {
   margin-top: 8px;
 }
-.cklegs {
-  margin: 6px 0 0;
-  padding-left: 1.2em;
-  font-size: 13.5px;
+.ovh {
+  font-size: 14px;
+  margin: 14px 0 6px;
   color: var(--mute);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
 }
-.cklegs li {
-  margin: 4px 0;
-}
-.cklegs b {
-  color: var(--ink);
-}
-.ckidea {
+.ckm {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 5px;
   flex-wrap: wrap;
+  margin: 2px 0;
+  color: var(--ink);
+}
+.ckm .ckd {
+  width: 1.1em;
+  text-align: center;
+  color: var(--mute);
+}
+.ckm.ok .ckd {
+  color: var(--pos);
+}
+.ckm .dim {
+  margin-left: 2px;
+}
+.ovbest {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 12px;
+}
+.ovcard .ovh {
+  margin-top: 0;
+}
+.ovrow {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 6px 4px;
+  background: none;
+  border: 0;
+  border-top: 1px solid var(--line);
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.ovrow:first-of-type {
+  border-top: 0;
+}
+.ovrow:hover {
+  background: var(--hover, rgba(255, 255, 255, 0.04));
 }

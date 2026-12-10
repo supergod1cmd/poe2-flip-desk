@@ -1,5 +1,6 @@
-<!-- Live → Market making: a buy order a step above the best buyer and a sell order a step below the best seller;
-     when both fill you keep the gap. GGG's hourly data gives the fill times. -->
+<!-- Currency Desk → Arbitrage: inside one market, a buy order a step above the best buyer and a sell order a step below
+     the best seller; when both fill you keep the gap. Only from your readings; GGG's hourly data gives the fill times
+     and suggests busy markets you haven't read. -->
 <script lang="ts">
   import { ago, cls, dur, fnum, ggId, mmDiscover, mmRows, pct, ratioTxt } from '@pfd/core';
   import { app } from '../lib/app.svelte';
