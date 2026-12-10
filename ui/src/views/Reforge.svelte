@@ -99,7 +99,7 @@
             <div>
               <b class="vlab">Needs a price</b>
               <div class="small mute">
-                No buy price for any of these {p.name.toLowerCase()} yet ({hero.miss} of {c.mem.length} missing). Read one on Live against Exalted,
+                No buy price for any of these {p.name.toLowerCase()} yet ({hero.miss} of {c.mem.length} missing). Read one on Currency Desk against Exalted,
                 Chaos or Divine — or wait for the hourly prices.
               </div>
             </div>
@@ -187,7 +187,7 @@
         <p class="small dim" style="margin:6px 0 0">
           Values in {({ ex: 'Exalted', c: 'Chaos', div: 'Divine' } as any)[app.st.unit]}{V.r.s > 0 ? ' · 1 c = ' + fnum(V.r.s) + ' ex' : ''}{V.de > 0
             ? ' · 1 div = ' + fnum(V.de) + ' ex'
-            : ''} — from Live (Settings there for trade size)
+            : ''} — from Currency Desk (Settings there for trade size)
         </p>
       </div>
       <div class="bar" id="refBatch" style="margin:12px 0 0">
@@ -375,7 +375,7 @@
       </div>
       <p class="small dim" id="refLogic" style="margin-top:10px">
         A result is sold when it is worth more than the bench value V (what one reforge input is worth on average), otherwise it goes back in: V
-        = (Σ chance × max(worth, V)) ÷ {c.k}. Prices come from your Live readings — the best of the Exalted, Chaos and Divine markets — or the
+        = (Σ chance × max(worth, V)) ÷ {c.k}. Prices come from your Currency Desk readings — the best of the Exalted, Chaos and Divine markets — or the
         hourly price where you have none.
       </p>
       <div id="refNote">{#if p.src}<p class="small dim">{p.src}</p>{/if}</div>

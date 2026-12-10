@@ -27,15 +27,21 @@ try {
   const js = (script, args = []) => req('POST', S + '/execute/async', { script: `const done = arguments[arguments.length - 1]; (async () => { ${script} })().then(v => done({ v }), e => done({ e: String(e) }));`, args }).then(r => { if (r && r.e) throw new Error(r.e); return r && r.v; });
   const inv = (cmd, args) => js(`return await window.__TAURI_INTERNALS__.invoke(${JSON.stringify(cmd)}, ${JSON.stringify(args || {})});`);
   for (let i = 0; i < 40; i++) { if (await js('return !!document.querySelector("#v-live")').catch(() => false)) break; await sleep(500); }
-  ok(await js('return !!document.querySelector("#v-live")'), 'the app opened on Live');
+  ok(await js('return !!document.querySelector("#v-live #liveOverview")'), 'the app opened on Currency Desk → Overview');
   const info = await inv('app_info');
   ok(info.imported.state && info.imported.readings === 1 && info.imported.removed === 1, `1.0.x folder imported: desk ${info.imported.state}, ${info.imported.readings} readings, trends ${info.imported.trends}, removed ${info.imported.removed} temp files`);
   ok(fs.existsSync(HOME + '/PoE2 Flip Desk/flipdesk.db') && fs.existsSync(HOME + '/PoE2 Flip Desk/state.json'), 'database created, state.json kept');
   // every tab draws
-  for (const v of ['arbitrage', 'flip', 'recipes', 'reforge', 'gems', 'trends', 'links', 'data', 'live']) {
+  for (const v of ['reforge', 'gems', 'trends', 'links', 'data', 'live']) {
     await js(`location.hash = '#${v}';`);
     await sleep(700);
     ok(await js(`return !!document.querySelector('#v-${v}') && !/could not start/.test(document.body.innerText)`), 'tab ' + v);
+  }
+  // the tabs inside Currency Desk (and 1.1.x's addresses)
+  for (const [h, id] of [['arbitrage', 'liveMM'], ['flips', 'liveFlips'], ['recipes', 'liveRecipes'], ['overview', 'liveOverview'], ['flip', 'liveFlips'], ['mm', 'liveMM']]) {
+    await js(`location.hash = '#${h}';`);
+    await sleep(600);
+    ok(await js(`return !!document.querySelector('#v-live #${id}') && !/could not start/.test(document.body.innerText)`), 'Currency Desk → ' + h);
   }
   // the page's safety rules (CSP): no outside requests, no eval
   const out = await js(`try { await fetch('https://example.com/'); return 'fetched'; } catch (e) { return 'blocked'; }`);

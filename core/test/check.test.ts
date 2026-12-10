@@ -1,4 +1,4 @@
-// "To check" lists: arbitrage (the gap within one market) and flips (chains of 3 exchanges), worked by hand.
+// Currency Desk → Overview: GGG suggests (flips and recipes to check), your readings confirm. Worked by hand.
 import { beforeEach, describe, expect, it } from 'vitest';
 import * as core from '../src/index.ts';
 
@@ -6,6 +6,7 @@ const EX = 'CurrencyAddModToRare',
   CH = 'CurrencyRerollRare',
   DV = 'CurrencyModValues',
   AN = 'CurrencyRemoveMod',
+  AL = 'CurrencyUpgradeToRare',
   OM = 'CurrencyOmenOfCorruption',
   ZZ = 'CurrencyNobodyKnows';
 const ids = {
@@ -13,39 +14,61 @@ const ids = {
   [CH]: 'Chaos Orb',
   [DV]: 'Divine Orb',
   [AN]: 'Orb of Annulment',
+  [AL]: 'Orb of Alchemy',
   [OM]: 'Omen of Corruption',
   [ZZ]: 'Omen of Nothing Much'
 };
 const NOW = Date.UTC(2026, 11, 10, 12);
+const MIN = 60e3;
 const H0 = Math.floor(NOW / 3600e3) * 3600 - 3600;
-/** One market for one hour: amounts of each side in the lowest and highest priced trades. */
-const row = (
-  A: string,
-  B: string,
-  vA: number,
-  vB: number,
-  lo: [number, number],
-  hi: [number, number]
-): core.GGRow => [A, B, vA, vB, lo[0], lo[1], hi[0], hi[1]];
+/** One market for one hour: how much of each side traded (the price range is not used here). */
+const row = (A: string, B: string, vA: number, vB: number): core.GGRow => [A, B, vA, vB, vA, vB, vA, vB];
 const near = (a: number, b: number, tol = 1e-6) => Math.abs(a - b) <= tol * Math.max(1, Math.abs(b));
 
 let d: core.Desk, gg: core.GGData;
 const hours = (n: number, rows: core.GGRow[]) => {
   for (let i = 0; i < n; i++) gg.hours[H0 - i * 3600] = rows;
 };
+/** A reading of one market: buy (best Available) and sell (best Competing), each a price per item. */
+const read = (id: string, m: core.Market, buy: number, sell: number, t = NOW - 5 * MIN) => {
+  const it = d.item(id)!;
+  it.r[m] = { b: ['1', String(buy), ''], s: [String(sell), '1', ''] };
+  it.ts = { ...(it.ts || {}), [m + 'b']: t, [m + 's']: t };
+  it.src = { ...(it.src || {}), [m + 'b']: 'scan', [m + 's']: 'scan' };
+};
+const readChaos = (exPerChaos: number, t = NOW - 5 * MIN) =>
+  Object.assign(d.st.rates, {
+    c: String(exPerChaos),
+    cBuy: String(exPerChaos),
+    linked: true,
+    src: { c: 'scan', cBuy: 'scan' },
+    ts: { c: t, cBuy: t }
+  });
+
 beforeEach(() => {
   d = new core.Desk(core.loadState(null).st);
   core.wipePricing(d.st, 0);
   Object.assign(d.st, {
     priceCut: 0,
-    spread: false,
+    spread: true,
     bank: '1000',
     bankU: 'ex',
     mmSteps: 1,
     mmN: {},
-    book: {}
+    book: {},
+    conv: {},
+    recipes: []
   });
-  Object.assign(d.st.rates, { c: '30', cBuy: '30', linked: true, divC: '10', divEx: '300', src: {}, ts: {} });
+  Object.assign(d.st.rates, {
+    c: '30',
+    cBuy: '30',
+    linked: true,
+    divC: '10',
+    divEx: '300',
+    src: { c: 'ninja' },
+    ts: { c: NOW }
+  });
+  d.st.ninja = { ...d.st.ninja, use: true };
   gg = { ...core.ggEmpty(), ids, league: 'L', t: NOW };
 });
 
@@ -67,168 +90,194 @@ describe('GGG hourly data', () => {
   });
 });
 
-describe('arbitrage', () => {
-  // Annulment traded between 10 and 12 Exalted each hour, 11 on average; 500 Annulments an hour.
-  const annul = row(EX, AN, 5500, 500, [10, 1], [12, 1]);
-
-  it('places both orders one step inside the usual gap around the average, in whole units at your trade size', () => {
-    hours(6, [annul]);
-    const a = core.arbIdeas(d, gg, { now: NOW });
-    expect(a.length).toBe(1);
-    const x = a[0];
-    expect(x.src).toBe('gg');
-    expect([x.X.id, x.Q.id]).toEqual(['orb-of-annulment', 'exalted-orb']);
-    // the usual 20% gap around 11 is 10.04 to 12.05; the latest hour traded no higher than 12
-    expect(near(x.lo, 11 / Math.sqrt(1.2))).toBe(true);
-    expect(x.hi).toBe(12);
-    expect(x.buy).toBe(10.05);
-    expect(x.sell).toBe(11.99);
-    // what you keep in whole units
-    expect(near(x.margin, 1187 / 995 - 1)).toBe(true);
-    expect(near(x.typical, 0.2)).toBe(true);
-    // 1000 ex buys 99 at 10.05: pay 995, sell for 1187
-    expect([x.n, x.k, x.m]).toEqual([99, 995, 1187]);
-    expect(x.profitEx).toBe(192);
-    expect(x.perH).toBe(500);
-    expect(x.tradedEx).toBe(5500);
-    expect(x.overBudget).toBe(false);
-    expect(x.wide).toBe(false);
-    // half of an hour's trades go your way: 99 / 250 per hour
-    expect(near(x.tFill, 99 / 250)).toBe(true);
-  });
-
-  it('skips markets that trade less than your trade size an hour', () => {
-    hours(6, [row(EX, AN, 550, 50, [10, 1], [12, 1])]);
-    expect(core.arbIdeas(d, gg, { now: NOW }).length).toBe(0);
-  });
-
-  it('lists an item dearer than your trade size last, marked', () => {
-    hours(6, [annul, row(DV, OM, 1000, 100, [10, 1], [12, 1])]);
-    const a = core.arbIdeas(d, gg, { now: NOW });
-    expect(a.map(x => [x.X.name, x.overBudget])).toEqual([
-      ['Orb of Annulment', false],
-      ['Omen of Corruption', true]
-    ]);
-    // buy at 10.01 Divine, sell at 10.94: one or two pay nothing after rounding (11 for 11, 21 for 21); three do
-    expect([a[1].buy, a[1].sell]).toEqual([10.01, 10.94]);
-    expect([a[1].n, a[1].k, a[1].m]).toEqual([3, 31, 32]);
-  });
-
-  it('needs at least 3 hours with trades, and a gap that is usually there', () => {
-    hours(2, [annul]);
-    expect(core.arbIdeas(d, gg, { now: NOW }).length).toBe(0);
-    gg.hours = {};
-    // the latest hour is wide, but the usual gap is 1%
-    hours(5, [row(EX, AN, 5050, 500, [10, 1], [10.1, 1])]);
-    gg.hours[H0] = [annul];
-    expect(core.arbIdeas(d, gg, { now: NOW }).length).toBe(0);
-  });
-
-  it('skips markets between two items, and between two base currencies', () => {
-    hours(6, [row(AN, OM, 500, 1000, [1, 1.5], [1, 2.5]), row(EX, CH, 30000, 1000, [28, 1], [32, 1])]);
-    expect(core.arbIdeas(d, gg, { now: NOW }).length).toBe(0);
-  });
-
-  it('uses your reading of the market when it is under an hour old', () => {
-    hours(6, [annul]);
-    d.st.book = {
-      'orb-of-annulment>exalted-orb': { t: NOW - 10 * 60e3, A: [[1, 11, 50]], C: [[1, 10, 50]] }
-    };
-    const a = core.arbIdeas(d, gg, { now: NOW, mm: core.mmRows(d, gg) });
-    expect(a.length).toBe(1);
-    expect(a[0].src).toBe('reading');
-    expect(a[0].buy).toBe(10.01);
-    expect(a[0].sell).toBe(10.99);
-    // two hours old: back to GGG's data
-    d.st.book['orb-of-annulment>exalted-orb'].t = NOW - 2 * 3600e3;
-    const b = core.arbIdeas(d, gg, { now: NOW, mm: core.mmRows(d, gg) });
-    expect(b[0].src).toBe('gg');
+describe('your readings of the last hour', () => {
+  it('leaves out older prices, poe.ninja rates and reference prices', () => {
+    read('orb-of-annulment', 'ex', 10, 9);
+    read('orb-of-alchemy', 'ex', 2, 1.8, NOW - 2 * 3600e3);
+    d.st.ref = { 'vaal-orb': { ex: 5, t: NOW, n: 'Vaal Orb' } } as any;
+    const fd = core.freshDesk(d, NOW);
+    expect(fd.each(fd.item('orb-of-annulment')!, 'ex', 'buy')).toBe(10);
+    expect(fd.pair(fd.item('orb-of-alchemy')!, 'ex', 'b')).toBeNull();
+    expect(fd.conv('c', 'ex')).toBeNaN();
+    expect(fd.refEx(fd.item('vaal-orb'))).toBeNaN();
+    // the real desk is untouched, and the trade size stays
+    expect(d.each(d.item('orb-of-alchemy')!, 'ex', 'buy')).toBe(2);
+    expect(fd.bankEx()).toBe(1000);
+    readChaos(32);
+    expect(core.freshDesk(d, NOW).conv('c', 'ex')).toBe(32);
   });
 });
 
-describe('flips', () => {
-  // 1 Omen = 10 Exalted, 1 Omen = 0.4 Chaos, 1 Chaos = 30 Exalted:
-  // Exalted → Omen → Chaos → Exalted pays 0.1 × 0.4 × 30 = 1.2
-  const legs = () => [
-    row(EX, OM, 1000, 100, [10, 1], [10, 1]),
-    row(CH, OM, 40, 100, [0.4, 1], [0.4, 1]),
-    row(EX, CH, 30000, 1000, [30, 1], [30, 1])
-  ];
+describe('flips to check', () => {
+  // 1 Annulment = 10 Exalted, 1 Annulment = 0.4 Chaos, 1 Chaos = 30 Exalted:
+  // Exalted → Annulment → Chaos → Exalted pays 0.1 × 0.4 × 30 = 1.2
+  const legs = () => [row(EX, AN, 1000, 100), row(CH, AN, 40, 100), row(EX, CH, 30000, 1000)];
 
-  it('finds the chain once, from Exalted, with whole units at each step', () => {
+  it('finds base → item → other base → back, with whole units at each step', () => {
     hours(3, legs());
-    const f = core.flipIdeas(d, gg, { now: NOW });
+    const f = core.flipIdeas(d, gg);
     expect(f.length).toBe(1);
     const x = f[0];
-    expect(x.path.map(p => p.id)).toEqual(['exalted-orb', 'omen-of-corruption', 'chaos-orb', 'exalted-orb']);
+    expect(x.path.map(p => p.id)).toEqual(['exalted-orb', 'orb-of-annulment', 'chaos-orb', 'exalted-orb']);
+    expect([x.S, x.T]).toEqual(['ex', 'c']);
     expect(near(x.margin, 0.2)).toBe(true);
-    expect([x.paid, x.seen, x.wide, x.overBudget]).toEqual([3, 3, false, false]);
     expect(x.legs.map(l => [l.give, l.get])).toEqual([
       [1000, 100],
       [100, 40],
       [40, 1200]
     ]);
-    expect([x.k, x.q, x.profitEx]).toEqual([1000, 1200, 200]);
-    expect(x.legs.every(l => l.src === 'gg')).toBe(true);
-    // the slowest markets (Exalted ↔ Omen, Omen ↔ Chaos) trade 100 Omens = 1000 Exalted an hour
+    expect([x.k, x.q, x.profitEx, x.paid, x.seen, x.wide, x.overBudget]).toEqual([
+      1000,
+      1200,
+      200,
+      3,
+      3,
+      false,
+      false
+    ]);
     expect(near(x.minTradedEx, 1000)).toBe(true);
-    expect(x.legs.some(l => l.thin)).toBe(false);
   });
 
-  it('skips chains through a market that trades less than your trade size an hour', () => {
+  it('leaves out chains with an item → item step', () => {
+    hours(3, [row(EX, AN, 1000, 100), row(AN, OM, 100, 100), row(EX, OM, 1500, 100)]);
+    expect(core.flipIdeas(d, gg).length).toBe(0);
+  });
+
+  it('skips a market that trades less than your trade size an hour, and a flip that paid in one odd hour', () => {
     hours(3, legs());
     d.st.bank = '5000';
-    expect(core.flipIdeas(d, gg, { now: NOW }).length).toBe(0);
-  });
-
-  it('skips a chain that paid in one odd hour only', () => {
-    // fair hours: 1 Omen = 1/3 Chaos, so the chain comes back even; the newest hour paid 0.4
-    const fair = legs();
-    fair[1] = row(CH, OM, 100, 300, [1, 3], [1, 3]);
-    fair[0] = row(EX, OM, 3000, 300, [10, 1], [10, 1]);
+    expect(core.flipIdeas(d, gg).length).toBe(0);
+    d.st.bank = '1000';
+    gg.hours = {};
+    const fair = [row(EX, AN, 3000, 300), row(CH, AN, 100, 300), row(EX, CH, 30000, 1000)];
     hours(6, fair);
-    const odd = [...fair];
-    odd[1] = row(CH, OM, 120, 300, [1, 2.5], [1, 2.5]);
-    gg.hours[H0] = odd;
-    // the last three hours together still pay about 6.7%
-    expect(core.flipIdeas(d, gg, { now: NOW, check: 3 }).length).toBe(0);
-    expect(core.flipIdeas(d, gg, { now: NOW, check: 1 }).length).toBe(0);
+    gg.hours[H0] = [fair[0], row(CH, AN, 120, 300), fair[2]];
+    expect(core.flipIdeas(d, gg).length).toBe(0);
   });
 
-  it('uses your Chaos rate when you read it in the last hour', () => {
+  it('lists what to read, and the exact result once everything was read in the last hour', () => {
     hours(3, legs());
-    Object.assign(d.st.rates, { c: '25', cBuy: '25', src: { c: 'scan' }, ts: { c: NOW - 5 * 60e3 } });
-    expect(core.flipIdeas(d, gg, { now: NOW }).length).toBe(0);
-    // a poe.ninja rate is not a reading
-    d.st.rates.src = { c: 'ninja' };
-    expect(core.flipIdeas(d, gg, { now: NOW }).length).toBe(1);
-  });
-
-  it('starts with more than your trade size when less does not pay after rounding, and says so', () => {
-    hours(3, legs());
-    d.st.bank = '30';
-    // 30 Exalted → 3 Omens → 1 Chaos → 30 Exalted pays nothing; 50 → 5 → 2 → 60 does
-    const x = core.flipIdeas(d, gg, { now: NOW })[0];
-    expect([x.k, x.q, x.overBudget]).toEqual([50, 60, true]);
-  });
-
-  it('can start from Chaos only', () => {
-    hours(3, legs());
-    expect(core.flipIdeas(d, gg, { now: NOW, start: 'c' }).length).toBe(0);
-    expect(core.flipIdeas(d, gg, { now: NOW, start: 'ex' }).length).toBe(1);
-  });
-
-  it('lists very big margins last, marked', () => {
-    // a second chain through an omen the desk does not know pays 56%
-    const r = legs();
-    r.push(row(EX, ZZ, 1000, 100, [8, 1], [13, 1]), row(CH, ZZ, 52, 100, [0.4, 1], [0.6, 1]));
-    hours(3, r);
-    const f = core.flipIdeas(d, gg, { now: NOW });
-    expect(f.map(x => [x.path[1].name, x.wide])).toEqual([
-      ['Omen of Corruption', false],
-      ['Omen of Nothing Much', true]
+    let c = core.flipChecks(d, gg, { now: NOW });
+    expect(c.length).toBe(1);
+    expect(c[0].onDesk).toBe(true);
+    expect(c[0].marks.map(m => [m.a.name, m.b.name, m.rate, m.ok])).toEqual([
+      ['Orb of Annulment', 'Exalted Orb', false, false],
+      ['Orb of Annulment', 'Chaos Orb', false, false],
+      ['Chaos Orb', 'Exalted Orb', true, false]
     ]);
-    expect(near(f[1].margin, 0.56)).toBe(true);
-    expect(f[1].path[1].it).toBeUndefined();
+    expect(c[0].done).toBe(false);
+    // read two of three
+    read('orb-of-annulment', 'ex', 10, 9.9);
+    read('orb-of-annulment', 'c', 0.42, 0.4);
+    c = core.flipChecks(d, gg, { now: NOW });
+    expect(c[0].marks.map(m => m.ok)).toEqual([true, true, false]);
+    expect(c[0].marks[0].t).toBe(NOW - 5 * MIN);
+    // the Chaos rate was from poe.ninja: read it too
+    readChaos(29);
+    c = core.flipChecks(d, gg, { now: NOW });
+    expect(c[0].done).toBe(true);
+    // buy 100 at 10 Exalted now, sell them at once for 0.4 Chaos each = 40 Chaos, at 29 = 1160 Exalted
+    const r = c[0].exact!;
+    expect([r.A, r.B, r.kind]).toEqual(['ex', 'c', 'now']);
+    expect([r.ch!.k, r.ch!.m, r.ch!.q]).toEqual([1000, 40, 1160]);
+    expect(near(r.m as number, 1.16)).toBe(true);
+    // an hour later the readings are old: back to checking
+    c = core.flipChecks(d, gg, { now: NOW + 3600e3 });
+    expect(c[0].done).toBe(false);
+  });
+
+  it('says when the item is not on your desk', () => {
+    hours(3, [row(EX, ZZ, 1000, 100), row(CH, ZZ, 40, 100), row(EX, CH, 30000, 1000)]);
+    const c = core.flipChecks(d, gg, { now: NOW });
+    expect(c[0].onDesk).toBe(false);
+    expect(c[0].marks[0].a.name).toBe('Omen of Nothing Much');
+  });
+});
+
+describe('recipes to check', () => {
+  // 2 Alchemy → 1 Annulment
+  beforeEach(() => {
+    d.st.recipes = [
+      {
+        id: 'r1',
+        name: 'Two Alchemy for an Annulment',
+        inputs: [{ id: 'orb-of-alchemy', q: 2 }],
+        outputs: [{ id: 'orb-of-annulment', q: 1 }],
+        verified: true,
+        flip: false,
+        gold: ''
+      } as any
+    ];
+  });
+
+  it('estimates with GGG first, poe.ninja where GGG has no price', () => {
+    // GGG: Annulment 10 Exalted; Alchemy has no GGG market, poe.ninja says 4 Exalted
+    hours(3, [row(EX, AN, 1000, 100)]);
+    d.st.ref = {
+      'orb-of-alchemy': { ex: 4, t: NOW, n: 'Orb of Alchemy' },
+      'orb-of-annulment': { ex: 99, t: NOW, n: 'Orb of Annulment' }
+    } as any;
+    const c = core.recipeChecks(d, gg, { now: NOW });
+    expect(c.length).toBe(1);
+    expect(near(c[0].est.M.mix, 10 / 8)).toBe(true);
+    expect(c[0].src).toEqual({ gg: 1, ninja: 1 });
+    expect(c[0].marks.map(m => [m.a.name, m.ok])).toEqual([
+      ['Orb of Alchemy', false],
+      ['Orb of Annulment', false]
+    ]);
+    expect(c[0].done).toBe(false);
+  });
+
+  it('works out the exact result once every item was read, and shows it even when it does not pay', () => {
+    hours(3, [row(EX, AN, 1000, 100), row(EX, AL, 300, 100)]);
+    expect(core.recipeChecks(d, gg, { now: NOW })[0].est.M.mix).toBeCloseTo(10 / 6);
+    read('orb-of-alchemy', 'ex', 6, 5.5);
+    read('orb-of-annulment', 'ex', 11, 11);
+    const c = core.recipeChecks(d, gg, { now: NOW })[0];
+    expect(c.done).toBe(true);
+    expect(c.exact!.M.mix).toBeCloseTo(11 / 12);
+  });
+
+  it('asks for the Chaos rate when an item was read in Chaos', () => {
+    hours(3, [row(EX, AN, 1000, 100), row(EX, AL, 300, 100)]);
+    read('orb-of-alchemy', 'c', 0.1, 0.1);
+    read('orb-of-annulment', 'ex', 11, 11);
+    const c = core.recipeChecks(d, gg, { now: NOW })[0];
+    expect(c.done).toBe(false);
+    expect(c.marks.filter(m => m.rate).map(m => [m.a.name, m.ok])).toEqual([['Chaos Orb', false]]);
+  });
+
+  it('leaves out recipes that do not pay on the estimate', () => {
+    hours(3, [row(EX, AN, 1000, 100), row(EX, AL, 600, 100)]);
+    expect(core.recipeChecks(d, gg, { now: NOW }).length).toBe(0);
+  });
+});
+
+describe('best now', () => {
+  it('lists flips and recipes that pay on your readings of the last hour only', () => {
+    d.st.recipes = [
+      {
+        id: 'r1',
+        name: 'Two Alchemy for an Annulment',
+        inputs: [{ id: 'orb-of-alchemy', q: 2 }],
+        outputs: [{ id: 'orb-of-annulment', q: 1 }],
+        verified: true,
+        flip: false,
+        gold: ''
+      } as any
+    ];
+    read('orb-of-annulment', 'ex', 10, 9.9);
+    read('orb-of-annulment', 'c', 0.42, 0.4);
+    read('orb-of-alchemy', 'ex', 4, 3.9);
+    readChaos(29);
+    // an old reading that would pay a lot is left out
+    read('vaal-orb', 'ex', 1, 1, NOW - 3 * 3600e3);
+    read('vaal-orb', 'c', 5, 5, NOW - 3 * 3600e3);
+    const b = core.bestNow(d, gg, { now: NOW });
+    // Alchemy, read in Exalted only, could only be bought and sold in one market: that is arbitrage, not a flip
+    expect(b.flips.map(x => x.it.id)).toEqual(['orb-of-annulment']);
+    expect(b.flips[0].r.m as number).toBeGreaterThan(1.1);
+    expect(b.recipes.map(x => x.rc.id)).toEqual(['r1']);
+    expect(b.arb).toEqual([]);
   });
 });

@@ -212,7 +212,7 @@ class Live {
         : null;
       this.zoneMiss = false;
       chime(1);
-      if (app.view !== 'live') app.toast('New reading — confirm it on the Live tab');
+      if (app.view !== 'live') app.toast('New reading — confirm it on Currency Desk');
     } catch (e) {
       json.err = errText(e);
       this.fail('Reading failed: ' + errText(e), '');

@@ -1,27 +1,32 @@
-<!-- Live: read the Currency Exchange with one hotkey, confirm each reading, and see the best flips and market making. -->
+<!-- Currency Desk: read the Currency Exchange with one hotkey and confirm each reading, then
+     Overview (what to check, and the best from your readings) · Arbitrage · Flips · Recipes. -->
 <script lang="ts">
-  import { app } from '../lib/app.svelte';
+  import { app, type Sub } from '../lib/app.svelte';
   import { live } from '../lib/live.svelte';
   import LiveBar from '../parts/LiveBar.svelte';
   import Proposal from '../parts/Proposal.svelte';
+  import Overview from '../parts/Overview.svelte';
   import Boards from '../parts/Boards.svelte';
   import MarketMaking from '../parts/MarketMaking.svelte';
+  import Recipes from '../parts/Recipes.svelte';
 
-  const tab = $derived((void app.ver, app.st.liveTab === 'mm' ? 'mm' : 'flips'));
-  function setTab(v: string) {
-    app.st.liveTab = v;
-    app.changed();
-  }
+  const TABS: [Sub, string][] = [
+    ['overview', 'Overview'],
+    ['arbitrage', 'Arbitrage'],
+    ['flips', 'Flips'],
+    ['recipes', 'Recipes']
+  ];
 </script>
 
 <section class="view" id="v-live">
   <LiveBar />
   <div id="liveProps">{#each live.pending as p (p.pid)}<Proposal {p} />{/each}</div>
   <div class="ltabs seg" id="liveTabs">
-    <button aria-pressed={tab === 'flips'} onclick={() => setTab('flips')}>Flips</button><button aria-pressed={tab === 'mm'} onclick={() => setTab('mm')}
-      >Market making</button
-    >
+    {#each TABS as [k, l] (k)}<button aria-pressed={app.sub === k} onclick={() => app.goSub(k)}>{l}</button>{/each}
   </div>
-  <div id="liveFlips" hidden={tab !== 'flips'}>{#if tab === 'flips'}<Boards />{/if}</div>
-  <div id="liveMM" hidden={tab !== 'mm'}>{#if tab === 'mm'}<MarketMaking />{/if}</div>
+  {#if app.sub === 'overview'}<div id="liveOverview"><Overview /></div>{:else if app.sub === 'arbitrage'}<div id="liveMM"><MarketMaking /></div>{:else if app.sub === 'flips'}<div
+      id="liveFlips"
+    >
+      <Boards />
+    </div>{:else}<Recipes />{/if}
 </section>

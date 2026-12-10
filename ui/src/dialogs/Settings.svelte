@@ -96,7 +96,7 @@
 <p class="small mute" style="margin-top:8px">
   <b>Two price sources.</b> <b>poe.ninja</b> ({m.t ? 'updated ' + ago(m.t, now) : 'not loaded yet'}, then every hour): a price for every currency and
   the full currency list — used where you have no reading of your own. <b>GGG trade data</b> ({(void gg.ver, gg.data.t) ? 'updated ' + ago(gg.data.t, now) : 'not loaded yet'}):
-  what actually traded each hour — used by Market making for fill times. Your own readings always come first.
+  what actually traded each hour — used by Arbitrage for fill times and by Overview for the flips and recipes to check. Your own readings always come first.
 </p>
 <div class="form" style="margin-top:8px">
   <label

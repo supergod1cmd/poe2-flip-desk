@@ -105,7 +105,7 @@ class Trends {
         await sleep(this.delay);
       }
       const cur = trCurrent(db, (app.st.refMeta || {}).league || gg.data.league || '');
-      if (!cur) throw new Error('could not tell which league you play — read a market on Live first');
+      if (!cur) throw new Error('could not tell which league you play — read a market on Currency Desk first');
       db.cur = cur;
       const prev = trPrev(db, cur);
       db.prev = prev;

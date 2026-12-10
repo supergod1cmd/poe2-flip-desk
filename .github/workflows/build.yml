@@ -99,8 +99,15 @@ jobs:
           $v = (Get-Content package.json -Raw | ConvertFrom-Json).version
           $isTag = ($env:GITHUB_REF -like 'refs/tags/v*') -or ($env:GITHUB_EVENT_NAME -eq 'release')
           if ($isTag) {
+            # the tag decides the version: v1.2.3 builds 1.2.3 (package.json is only changed inside this build)
             $t = $env:TAG -replace '^[vV]\.?', ''
-            if ($t -ne $v) { throw "The tag ($env:TAG) and package.json ($v) disagree: set the version in package.json first" }
+            if ($t -notmatch '^\d+\.\d+\.\d+$') { throw "The tag ($env:TAG) is not a version like v1.2.3" }
+            if ($t -ne $v) {
+              npm pkg set "version=$t"
+              if ($LASTEXITCODE -ne 0) { throw "Could not set the version to $t" }
+              Write-Host "Version $t from the tag (package.json says $v)"
+              $v = $t
+            }
             $pub = (Get-Content src-tauri/tauri.conf.json -Raw | ConvertFrom-Json).plugins.updater.pubkey
             if (-not $pub) { throw "No update public key in src-tauri/tauri.conf.json (plugins.updater.pubkey): see docs/RELEASING.md" }
           }

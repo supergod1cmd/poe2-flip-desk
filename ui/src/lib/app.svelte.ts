@@ -5,8 +5,13 @@ import { Desk, defaults, loadState, type State } from '@pfd/core';
 import type { Component } from 'svelte';
 import * as api from './api';
 
-export const VIEWS = ['live', 'arbitrage', 'flip', 'recipes', 'reforge', 'gems', 'trends', 'links', 'data'] as const;
+export const VIEWS = ['live', 'reforge', 'gems', 'trends', 'links', 'data'] as const;
 export type View = (typeof VIEWS)[number];
+/** The tabs inside Currency Desk (the 'live' view). */
+export const SUBS = ['overview', 'arbitrage', 'flips', 'recipes'] as const;
+export type Sub = (typeof SUBS)[number];
+// #overview, #arbitrage, #flips and #recipes open Currency Desk on that tab; 1.1.x's #flip and #mm still work.
+const ALIAS: Record<string, Sub> = { overview: 'overview', arbitrage: 'arbitrage', mm: 'arbitrage', flips: 'flips', flip: 'flips', recipes: 'recipes' };
 const viewOf = (h: string): View => ((VIEWS as readonly string[]).includes(h) ? (h as View) : 'live');
 
 export interface ModalSpec {
@@ -22,6 +27,8 @@ class App {
   /** bumped every 15 s, for "5m ago" and other clocks */
   clock = $state(Date.now());
   view = $state<View>(viewOf(location.hash.slice(1)));
+  /** the tab inside Currency Desk: Overview when the app starts */
+  sub = $state<Sub>(ALIAS[location.hash.slice(1)] || 'overview');
   info = $state<api.AppInfo | null>(null);
   ready = $state(false);
   toastText = $state('');
@@ -76,10 +83,18 @@ class App {
     if (location.hash !== '#' + v) location.hash = '#' + v;
     else this.view = v;
   }
+  /** Opens Currency Desk on one of its tabs. */
+  goSub(s: Sub) {
+    this.sub = s;
+    if (location.hash !== '#' + s) location.hash = '#' + s;
+    else this.view = 'live';
+  }
 
   async boot() {
     window.addEventListener('hashchange', () => {
-      this.view = viewOf(location.hash.slice(1));
+      const h = location.hash.slice(1);
+      this.view = viewOf(h);
+      if (ALIAS[h]) this.sub = ALIAS[h];
       window.scrollTo(0, 0);
     });
     setInterval(() => (this.clock = Date.now()), 15000);

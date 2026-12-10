@@ -1,4 +1,4 @@
-// GGG's public hourly summary of the Currency Exchange (market making, Arbitrage, Flip and "To check"): the last
+// GGG's public hourly summary of the Currency Exchange (Arbitrage fill times, Overview's "To check"): the last
 // 24 hours, kept in the database between runs. Ported from 1.0.x 24-market-making.js (ggLoadCache, ggIds, ggUpdate,
 // ggMaybe). Version 2 keeps every pair; older caches (Exalted, Chaos and Divine pairs only) are downloaded again.
 import { ggEmpty, ggIdsFromRepoe, ggLeague, ggParseHour, type GGData } from '@pfd/core';

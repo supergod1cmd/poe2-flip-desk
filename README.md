@@ -10,10 +10,11 @@ Not affiliated with or endorsed by Grinding Gear Games.
 
 | Tab | What it does |
 |---|---|
-| **Live** | Reads the exchange with **Alt+Shift+F9** (changeable). Ranks every pair you've read by margin or profit per 1,000 gold, shows the best route (fill now vs. place orders), market-making suggestions with per-market order sizes, profitable recipes, and the best few trade ideas **to check** from the Arbitrage and Flip tabs. |
-| **Arbitrage** | Markets where the price moves within each hour by more than it costs to trade: a buy order near the low end and a sell order near the high end, in whole units at your trade size, with fill times. From GGG's hourly record of the exchange (or your own reading when it's under an hour old). |
-| **Flip** | Chains of three exchanges back to the currency you started with (Exalted → X → Chaos → Exalted, Exalted → X → Y → Exalted…), from the last 3 hours' average prices, listed only when they also paid in most of the last 6 hours and every market trades at least your trade size an hour. |
-| **Recipes** | Vendor and bench recipes priced from your readings, with gold cost. |
+| **Currency Desk** | Reads the exchange with **Alt+Shift+F9** (changeable) and has four tabs. One rule runs through them: GGG suggests, your readings confirm. |
+| ↳ **Overview** | **To check**: flips and recipes that pay on GGG's hourly prices (recipes use poe.ninja where GGG has no price), each with the markets to read; once you've read them all in the last hour it shows the exact profit at your prices, or that it didn't pay. **Best now**: the best arbitrage, flips and recipes from your readings of the last hour. |
+| ↳ **Arbitrage** | The gap inside one market, from your readings only: a buy order a step above the best buyer and a sell order a step below the best seller, sized per market, with fill times from GGG's hourly data and busy markets you haven't read yet. |
+| ↳ **Flips** | Every currency you've read with its best route: buy with one of Exalted, Chaos or Divine, sell for another, change back (fill now vs. place orders), by margin or profit per 1,000 gold. |
+| ↳ **Recipes** | Vendor and bench recipes priced from your readings of the last hour, with gold cost; add and edit recipes here. |
 | **Reforge** | 3-to-1 Reforging Bench pools (catalysts, refined catalysts, perfect essences, soul cores, wombgifts…): which input to buy in which currency, where to sell each result, and how many to buy to be 90% / 95% sure of a profit. Odds can come from published data or your own tally. |
 | **Gems** | Corrupting uncut gems: expected value, outcome odds, and how many gems you need to be 90% / 95% sure of ending in profit. |
 | **Trends** | Daily price history across leagues from [poe2scout](https://poe2scout.com), compared by league day. |
@@ -44,7 +45,7 @@ Three parts, each with one job:
 
 ```
 core/        the calculations, in TypeScript, with no access to anything: prices, routes, recipes,
-             reforge, gems, market making, arbitrage and flip chains (check.ts), trends and links,
+             reforge, gems, arbitrage (market making), what to check (check.ts), trends and links,
              reading numbers out of OCR text.
              Every function takes the desk it works on; nothing is global. Tested with vitest.
 ui/          the screens (Svelte 5). They draw from core's results and ask the desktop side for
@@ -137,7 +138,7 @@ It checks the 1.0.x import, every tab, the page's safety rules (no outside reque
 ## Data sources and credits
 
 - Exchange prices: your own screen readings (and your friends', if shared).
-- Price history: [poe2scout](https://poe2scout.com). Hourly trade volumes and price ranges (market making, Arbitrage, Flip): GGG's public Currency Exchange data. Optional reference prices and item list: [poe.ninja](https://poe.ninja).
+- Price history: [poe2scout](https://poe2scout.com). Hourly trade volumes and prices (Arbitrage fill times, Overview's "To check"): GGG's public Currency Exchange data. Optional reference prices and item list: [poe.ninja](https://poe.ninja).
 - Catalyst reforge odds: counts from Belton's 601-reforge refined-catalyst spreadsheet (also used, unverified, for regular catalysts).
 - Perfect essence reforge odds: 463 reforges logged by the author (marked incomplete in the app).
 - Soul core and other pools use equal odds as a placeholder until better data exists. Your own tally (Reforge → Advanced) can replace any of them.
