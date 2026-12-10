@@ -167,8 +167,8 @@ jobs:
           node --experimental-strip-types e2e/make-home.ts $env:USERPROFILE
           $new = Get-ChildItem out/PoE2-Flip-Desk-Setup-*.exe | Select-Object -First 1
           "installer exit code: " + (Run $new.FullName @('/S', '--force-run'))
-          if (Test-Path "$old\PoE2 Flip Desk.exe") { throw "1.0.5 was not removed" }
-          if (Test-Path 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\6e172681-4d8f-5f4a-8d92-a5056b09d68e') { throw "1.0.5's uninstall entry is still there" }
+          if (Test-Path "$old\PoE2 Flip Desk.exe") { Get-ItemProperty 'HKCU:\Software\PoE2FlipDesk' -ErrorAction SilentlyContinue; Get-ChildItem $old | Select-Object -First 8 Name; throw "1.0.5 was not removed" }
+          if (Test-Path 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\PoE2FlipDesk') { throw "1.0.5's uninstall entry is still there" }
           $exe = "$env:LOCALAPPDATA\PoE2 Flip Desk\PoE2 Flip Desk.exe"
           if (-not (Test-Path $exe)) { throw "1.1 was not installed" }
           $db = "$env:USERPROFILE\PoE2 Flip Desk\flipdesk.db"
