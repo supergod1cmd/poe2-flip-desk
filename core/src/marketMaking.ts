@@ -6,8 +6,7 @@ import type { Named } from './flip.ts';
 import type { Item, Market } from './model.ts';
 import { normName } from './util.ts';
 
-/** One hour, one league, only pairs that involve Exalted, Chaos or Divine:
- *  [idA, idB, volA, volB, lowA, lowB, highA, highB] */
+/** One hour, one league, one exchange pair: [idA, idB, volA, volB, lowA, lowB, highA, highB] */
 export type GGRow = [string, string, number, number, number, number, number, number];
 export interface GGData {
   /** hour (unix seconds) -> rows */
@@ -35,16 +34,15 @@ export function ggLeague(j: any, want?: string): string {
       .map(x => x[0])[0] || ''
   );
 }
-export function ggParseHour(j: any, league: string, ids: Record<string, string> | null): GGRow[] {
-  const base = new Set(['CurrencyAddModToRare', 'CurrencyRerollRare', 'CurrencyModValues']);
-  for (const [k, v] of Object.entries(ids || {})) if (['Exalted Orb', 'Chaos Orb', 'Divine Orb'].includes(v)) base.add(k);
+/** One hour of GGG's summary for one league: every exchange pair (the Arbitrage and Flip lists need the pairs
+ *  between two other currencies too, e.g. Omen ↔ Annulment). */
+export function ggParseHour(j: any, league: string, _ids?: Record<string, string> | null): GGRow[] {
   const out: GGRow[] = [];
   for (const m of j.markets || []) {
     if (m.league !== league) continue;
     const pr = (m.market_pair || String(m.market_id || '').split('|')).map(ggShort);
     if (pr.length !== 2) continue;
     const [A, B] = pr;
-    if (!base.has(A) && !base.has(B)) continue;
     const g = (o: any, k: string) => {
       if (!o) return 0;
       for (const [kk, v] of Object.entries(o)) if (ggShort(kk) === k) return +(v as number) || 0;
@@ -462,6 +460,7 @@ export function mmDiscover(d: Desk, gg: GGData, scanned: Set<string>): { n: stri
       }
     }
   const out: { n: string; q: string; ex: number; it: Named }[] = [];
+  const byName = new Map(d.st.items.map(i => [normName(i.name), i] as const));
   for (const [k, a] of Object.entries(agg)) {
     if (scanned.has(k)) continue;
     let q: string, x: string, vq: number;
@@ -477,7 +476,7 @@ export function mmDiscover(d: Desk, gg: GGData, scanned: Set<string>): { n: stri
     const ex = vq * d.exPer(bid[q], 'sell');
     const n = gg.ids[x];
     if (!n || !(ex > 0)) continue;
-    const it = d.st.items.find(i => normName(i.name) === normName(n)) || { id: '', name: n };
+    const it = byName.get(normName(n)) || { id: '', name: n };
     out.push({ n, q: gg.ids[q], ex, it });
   }
   out.sort((a, b) => b.ex - a.ex);

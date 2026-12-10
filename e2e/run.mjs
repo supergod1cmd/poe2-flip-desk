@@ -32,7 +32,7 @@ try {
   ok(info.imported.state && info.imported.readings === 1 && info.imported.removed === 1, `1.0.x folder imported: desk ${info.imported.state}, ${info.imported.readings} readings, trends ${info.imported.trends}, removed ${info.imported.removed} temp files`);
   ok(fs.existsSync(HOME + '/PoE2 Flip Desk/flipdesk.db') && fs.existsSync(HOME + '/PoE2 Flip Desk/state.json'), 'database created, state.json kept');
   // every tab draws
-  for (const v of ['recipes', 'reforge', 'gems', 'trends', 'links', 'data', 'live']) {
+  for (const v of ['arbitrage', 'flip', 'recipes', 'reforge', 'gems', 'trends', 'links', 'data', 'live']) {
     await js(`location.hash = '#${v}';`);
     await sleep(700);
     ok(await js(`return !!document.querySelector('#v-${v}') && !/could not start/.test(document.body.innerText)`), 'tab ' + v);

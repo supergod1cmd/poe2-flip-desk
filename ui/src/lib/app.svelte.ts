@@ -5,7 +5,7 @@ import { Desk, defaults, loadState, type State } from '@pfd/core';
 import type { Component } from 'svelte';
 import * as api from './api';
 
-export const VIEWS = ['live', 'recipes', 'reforge', 'gems', 'trends', 'links', 'data'] as const;
+export const VIEWS = ['live', 'arbitrage', 'flip', 'recipes', 'reforge', 'gems', 'trends', 'links', 'data'] as const;
 export type View = (typeof VIEWS)[number];
 const viewOf = (h: string): View => ((VIEWS as readonly string[]).includes(h) ? (h as View) : 'live');
 
