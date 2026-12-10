@@ -22,163 +22,114 @@ Also: three looks (Dark, Light and a deliberately tacky "Jewish" party theme wit
 
 ## Install (Windows 10/11)
 
-Download `PoE2 Flip Desk Setup x.y.z.exe` from [Releases](../../releases) and run it. It installs for your Windows account only (no admin rights). The installer isn't code-signed, so Windows SmartScreen asks first: **More info → Run anyway**.
+Download `PoE2-Flip-Desk-Setup-x.y.z.exe` from [Releases](../../releases) and run it. It installs for your Windows account only (no admin rights). The installer isn't code-signed, so Windows SmartScreen asks first: **More info → Run anyway**.
 
 Your data lives in `%USERPROFILE%\PoE2 Flip Desk\` and is kept when you update or uninstall.
 
-**Updates are automatic** (from version 1.0.2). The app checks this repository's latest release at start-up and every 6 hours, downloads the new installer in the background and verifies it against the release's SHA-256 checksum. It then shows *Restart now*, or installs quietly the next time you close the app. Turn it off, or check by hand, in **Live → Settings → App version**. Versions before 1.0.2 need to be updated once by hand.
+**Coming from 1.0.x:** 1.0.5 updates itself to 1.1 like any other update (or run the 1.1 installer over it). The old version is removed, and on first start 1.1 brings over your desk, your readings, the price history and the hourly data. The old files stay in the folder as they were; `state.json` is your backup.
+
+**Updates are automatic.** The app checks this repository's latest release at start-up and every 6 hours, downloads the new installer in the background and checks its **signature** against the public key built into the app — a download that wasn't signed with the project's key is thrown away. It then shows *Restart now*, or installs quietly the next time you close the app. Turn it off, or check by hand, in **Live → Settings → App version**.
 
 ## Sharing readings with friends (optional)
 
-Readings can be shared through a Supabase project you own (free tier is plenty). In the app: **Live → Settings → Share readings → Online (Supabase)**. The app shows the SQL to create the `readings` table with row-level security (anyone with your invite can read and add readings; nobody can edit or delete), and gives you an invite code for friends.
+Readings can be shared through a Supabase project you own (free tier is plenty). In the app: **Live → Settings → Share readings with friends**. The app shows the SQL to create the `readings` table with row-level security (anyone with your invite can read and add readings; nobody can edit or delete), and gives you an invite code for friends. 1.0.x and 1.1 share with each other.
 
-Use the **publishable** key only, never the secret key.
-
-## Building from source
-
-The installer is built automatically by GitHub Actions (see [Releases and CI](#releases-and-ci)), so you only need this to build it yourself.
-
-### Building on Windows
-
-1. Install the tools once (PowerShell or Windows Terminal):
-   ```powershell
-   winget install OpenJS.NodeJS.LTS
-   winget install NSIS.NSIS
-   winget install Git.Git
-   ```
-   Or download them: [Node.js LTS](https://nodejs.org), [NSIS](https://nsis.sourceforge.io/Download), [Git](https://git-scm.com/download/win). Close and reopen the terminal afterwards so it finds them.
-2. Get the code:
-   ```powershell
-   git clone https://github.com/supergod1cmd/poe2-flip-desk.git
-   cd poe2-flip-desk
-   ```
-3. Build:
-   ```powershell
-   powershell -ExecutionPolicy Bypass -File desktop\build.ps1 -Version 1.0.2
-   ```
-   The installer appears in `desktop\dist\PoE2 Flip Desk Setup 1.0.2.exe`. Leave out `-Version` to use the version in `desktop\package.json`.
-
-To try the app without building an installer: `cd desktop`, `npm ci`, `npm start`.
-
-### Building on Linux or macOS
-
-Requirements: Node 18+ and NSIS (`apt install nsis` / `brew install makensis`).
-
-```sh
-cd desktop
-./build.sh 1.0.2          # → desktop/dist/PoE2 Flip Desk Setup 1.0.2.exe
-```
-
-Only the web part (single HTML file): `node web/build.mjs` → `web/dist/index.html`
-
-### Your own group's installer
-
-To build an installer that connects to your Supabase project automatically, set two environment variables before building:
-
-```powershell
-$env:PFD_SUPABASE_URL = "https://xxxx.supabase.co"
-$env:PFD_SUPABASE_KEY = "sb_publishable_..."
-powershell -ExecutionPolicy Bypass -File desktop\build.ps1
-```
-
-(`PFD_SUPABASE_URL=... PFD_SUPABASE_KEY=... ./build.sh` on Linux/macOS.) Keep such installers private: anyone who has one can use your group. Never put these values in the repository or in GitHub Actions for public releases.
-
-## Releases and CI
-
-[`.github/workflows/build.yml`](.github/workflows/build.yml) runs on GitHub's machines:
-
-- **Every push to `main` and every pull request:** the tests (see below) on Linux, then a Windows build. The installer can be downloaded from the run's **Artifacts** for 14 days.
-- **A version tag `vX.Y.Z`:** the same, and then the installer and its SHA-256 checksum are published as a GitHub release with notes generated from the commits. Installed apps pick it up automatically; the updater only installs releases that have the checksum file, so always release through this pipeline.
-
-[`.github/workflows/icons.yml`](.github/workflows/icons.yml) runs every Monday (or by hand from the **Actions** tab) and commits an updated picture list when new items appear (see [Item pictures](#item-pictures)).
-
-To release a new version, either:
-
-- on GitHub: **Releases → Draft a new release → Choose a tag →** type e.g. `v1.0.2` → **Create new tag → Publish release**. The installer is attached about 10–15 minutes later; or
-- from a terminal: `git tag v1.0.2` then `git push origin v1.0.2`.
-
-The tag sets the version shown in the app and the installer; `desktop/package.json` doesn't need editing.
+Use the **publishable** key only, never the secret key (the app refuses it).
 
 ## How it's put together
 
-The app is one web page wrapped in a small Electron shell; it needs the shell for screen reading, the data folder and item pictures. The page's source is split into files and stitched back into a single HTML file by `web/build.mjs`, in the order listed in `web/src/manifest.json`. The files share one scope, so a function in one file can use any other.
+Three parts, each with one job:
 
 ```
-web/
-  build.mjs              builds web/dist/index.html (no dependencies)
-  assets/hava-nagila.mp3 music for the Jewish look
-  src/
-    page.html            the outer page; markers show where the parts go
-    manifest.json        build order
-    scanner.ps1          the Windows screen reader (OCR); shipped next to the page, started by the shell
-    data/icon-urls.json  item id -> picture address on GGG's image server (see Item pictures)
-    css/                 the stylesheet: base, header, icons, tables, reforge, modal, looks
-    template/            the screens, one file per tab
-    app/                 the app, one file per feature, e.g.
-      01-catalogue.js      items, gold fees, recipes and reforge odds
-      02-state.js          saved state, the clean-start cut-off
-      10-recipes.js, 11-reforge.js, 14-gems.js, 24-market-making.js, 29-trends.js, 30-links.js …
-      15-live-reader.js, 16-screen-reading.js, 27-digit-reader.js   reading the exchange from the screen
-      18-desktop.js, 19-updates.js, 23-sharing.js                    desktop features, updates, Supabase
-desktop/
-  main.js, preload.js    Electron shell: data folder, the PowerShell helper, the global hotkey, updates
-  guard.js               what the page may ask of the shell (files, websites, screen-reader commands)
-  make-app.mjs           builds the web app into desktop/app/ (optionally with a group invite)
-  installer.nsi          per-user NSIS installer
-  build.ps1, build.sh    the whole installer build (Windows / Linux, macOS)
-  test/                  the tests
-tools/update-icons.mjs   refreshes web/src/data/icon-urls.json from poe2scout and poe.ninja
+core/        the calculations, in TypeScript, with no access to anything: prices, routes, recipes,
+             reforge, gems, market making, trends and links, reading numbers out of OCR text.
+             Every function takes the desk it works on; nothing is global. Tested with vitest.
+ui/          the screens (Svelte 5). They draw from core's results and ask the desktop side for
+             everything else through a short list of named commands (ui/src/lib/api.ts).
+src-tauri/   the desktop side (Rust, Tauri 2): everything that touches your PC or the internet.
+  src/db.rs        SQLite database in your data folder: the desk (with a backup every 6 hours),
+                   saved downloads, and a permanent log of every reading you or a friend confirmed
+  src/import.rs    first start: brings 1.0.x's files in (once; the originals stay)
+  src/net.rs       the only websites the app talks to; the page says *what* it wants, the
+                   address is built here
+  src/icons.rs     item pictures: fetched once from GGG's image server, checked, cached on disk
+  src/reader/      the screen reader: finds the game window, copies it, Windows OCR (win.rs);
+                   crop/enlarge/black-and-white exactly as 1.0.x did (prep.rs)
+  src/update.rs    signed updates
+  windows/hooks.nsh  installer additions: replaces 1.0.x, opens the app after a 1.0.x update
+e2e/         drives the real app on Linux (tauri-driver) with a pretend 1.0.x data folder
+tools/update-icons.mjs   refreshes core/src/data/icon-urls.json from poe2scout and poe.ninja
 ```
 
 ### Security
 
-The page shows text that comes from outside the app: your friends' shared readings, poe.ninja, poe2scout and GGG. The app is built so that such text can never run as code, and so that even code running in the page couldn't harm your PC.
+The page shows text from outside the app: your friends' shared readings, poe.ninja, poe2scout and GGG. The app is built so that such text can't run as code, and so that even code running in the page couldn't harm your PC.
 
-1. **Nothing but the app's own script runs in the page.** The page carries a Content-Security-Policy that allows exactly one script, identified by its SHA-256 hash (worked out by `web/build.mjs`). Injected `<script>` tags, `onerror=`-style attributes, `javascript:` links, `eval`, frames, plug-ins and forms are all blocked, and the page can't send anything to a website (`connect-src 'none'`).
-2. **Outside text is cleaned on the way in.** Friends' readings must use plain item ids (`a-z`, `0-9`, `-`). Item and player names from readings, poe.ninja and poe2scout keep only letters, digits, spaces and a few punctuation marks.
-3. **The page has no desktop powers of its own.** It runs sandboxed with no Node.js. `preload.js` only forwards named requests to `main.js`, and `main.js` answers only the app page's own window. Each request is checked by `guard.js`:
-   - **Files:** only `.json`, `.jsonl` and `.png` files, only inside the `PoE2 Flip Desk` folder or a shared folder you picked in Windows' folder picker. `..` steps, links that lead outside, network paths, `file:stream` names and Windows device names (`CON`, `COM1` …) are all refused.
-   - **Programs:** none. The page can't start any program or choose any script. The shell starts `scanner.ps1` itself from the app's install folder, using the full path to Windows PowerShell.
-   - **Screen-reader commands:** each one is rebuilt from its allowed fields only. Web requests go only to poe.ninja, poe2scout, GGG, RePoE and your `*.supabase.co` project, over https, with a fixed set of headers. Files go only into the app's folder.
-   - **Links** open in your browser only if they're `https://`; `file:`, `ms-msdt:` and other schemes are refused. Only folders (never files) can be opened in Explorer.
-4. **The window stays on the app page.** Navigating elsewhere, new windows, embedded pages and downloads are blocked. Clipboard writing ("Copy invite code") is the only browser permission granted.
-5. **Test switches (`PFD_TEST_*`, `PFD_UPDATE_API`) only work when running from source,** never in the installed app.
+1. **Text is never treated as markup.** The screens are Svelte templates, which insert outside text as text. Friends' readings must use plain item ids, and names keep only letters, digits, spaces and a few punctuation marks.
+2. **Only the app's own script runs in the page.** A strict Content-Security-Policy (`src-tauri/tauri.conf.json`) allows scripts only from the app itself: no `eval`, no inline handlers, no frames or plug-ins, and the page can't contact any website itself (it can only talk to the desktop side).
+3. **The page has no powers of its own.** It can call only the commands listed in `src-tauri/build.rs` and granted in `src-tauri/capabilities/main.json`, and none of them takes a file path, a program or a web address:
+   - **Files:** the page never names one. The desktop side reads and writes only its database and the 30 rotating capture files, chosen by number.
+   - **Programs:** none are ever started. The screen reader is part of the app (no PowerShell).
+   - **Websites:** the page asks for, say, "poe.ninja's Currency list for this league"; the address is built in `net.rs` from checked parts. Supabase only for your `https://<project>.supabase.co`, only the `readings` table, only reading and adding.
+   - **Links** open in your browser only if they're `https://` with no user name or password in them.
+4. **The window stays on the app page.** Navigating elsewhere, new windows and downloads are refused.
+5. **Updates are signed.** See above; the release workflow is pinned to exact action versions, builds with read-only access, and only a separate small step can publish.
+6. **Test switches (`PFD_TEST_*`) only exist in development builds,** never in the installed app.
 
-`test/guard.test.js` checks the rules one by one, and `test/security.test.js` plays the attacker inside the running app. Please report security problems privately (GitHub → Security → Report a vulnerability) rather than in a public issue.
+Please report security problems privately (GitHub → Security → Report a vulnerability) rather than in a public issue.
 
 ### Item pictures
 
-No game artwork is kept in this repository or built into the installer. The build includes only a list of addresses, `web/src/data/icon-urls.json`, which maps each item id to its picture on GGG's image server (`web.poecdn.com/gen/image/...`).
+No game artwork is kept in this repository or built into the installer. The app includes only a list of addresses, `core/src/data/icon-urls.json`, mapping each item id to its picture on GGG's image server (`web.poecdn.com/gen/image/...`). The page asks for a picture through the app's own `pfd-icon:` address; the desktop side answers from its cache on disk, or fetches it once from that one server (at most 6 at a time), checks that it is a PNG or WebP under 2 MB, and saves it. A picture that can't be loaded shows the item's first letter. You can give any item your own picture in its editor (upload or paste). The weekly `icons.yml` job adds new items to the list.
 
-The page asks for a picture as `pfd-icon://cdn/gen/image/...`. The Electron shell (`desktop/main.js`) answers:
+## Building from source
 
-1. from its cache on disk (`%APPDATA%\PoE2 Flip Desk\icon-cache`) if it has the picture, so a picture is downloaded once per computer and works offline afterwards;
-2. otherwise by fetching it from `web.poecdn.com` (at most 6 at a time), checking that it is a PNG or WebP under 2 MB, and saving it.
+Releases are built by GitHub Actions; you only need this to build it yourself or work on it.
 
-Only paths under `/gen/image/` on that one server are accepted. A picture that can't be loaded shows the item's first letter instead and isn't asked for again for 30 minutes. Items that appear after a release (new league, new items on poe.ninja) bring their picture address with them at runtime; the weekly `icons.yml` job adds them to the built-in list. You can still give any item your own picture in its editor (upload or paste); that one is stored with the item.
+Requirements: [Node.js](https://nodejs.org) 22+, [Rust](https://rustup.rs) (stable), and on Windows the WebView2 runtime (part of Windows 10/11). On Linux, the WebKitGTK libraries ([list](https://v2.tauri.app/start/prerequisites/)).
 
-To refresh the list by hand: `node tools/update-icons.mjs` (or `--from-trends path/to/trends.json` to read a saved poe2scout export).
+```sh
+git clone https://github.com/supergod1cmd/poe2-flip-desk.git
+cd poe2-flip-desk
+npm ci
+npm run dev        # the app with live reloading
+npm run build      # Windows: the installer in src-tauri/target/release/bundle/nsis/
+```
+
+The screen reader works on Windows only; everything else runs on Linux and macOS too.
+
+### Your own group's installer
+
+To build an installer that joins your Supabase project by itself, set two environment variables before building (PowerShell):
+
+```powershell
+$env:PFD_SUPABASE_URL = "https://xxxx.supabase.co"
+$env:PFD_SUPABASE_KEY = "sb_publishable_..."
+npm run build
+```
+
+Keep such installers private: anyone who has one can use your group. Never put these values in the repository or in GitHub Actions. Later updates come from the public releases and keep your group's settings.
 
 ### Tests
 
 ```sh
-cd desktop
-npm ci
-npm test
+npm test                                   # core calculations + screen type checks
+cd src-tauri && cargo test                 # desktop side (on Windows also a real capture + OCR)
 ```
 
-`npm test` runs `guard.test.js` in plain Node and five files in Electron, with `test/mock-scanner.js` standing in for the PowerShell helper so they work without Windows (on Linux without a screen it uses `xvfb-run`):
+The end-to-end test builds the real app and drives it (Linux, needs `webkit2gtk-driver`, `xvfb` and `cargo install tauri-driver`):
 
-- `guard.test.js`: the security rules on their own: allowed and refused file paths (Windows rules, links that lead outside), websites, links and screen-reader commands.
-- `smoke.js`: the app starts, the helper answers, the hotkey registers, no errors.
-- `update-test.js`: the updater against a local stand-in for GitHub; a good download is installed, a tampered one refused.
-- `icons.test.js`: item pictures through the shell's cache, against a local stand-in for the image server: the header's price squares show their pictures, each picture is downloaded once and saved, everything still shows with the server gone, missing pictures fall back to a letter, and addresses outside the picture folder are refused.
-- `maths.test.js`: prices of the base currencies, recipe margins, reforge odds and bench value, market-making order sizes, the 90% / 95% gem numbers (checked against an independent simulation) and the clean-start cut-off for shared readings.
-- `security.test.js`: plays an attacker inside the running app. Hostile item names and markup don't run, and `eval`, page-initiated requests, navigation and new windows are blocked. Even with code running in the page, writing `.bat`/`.exe`/`.ps1` files, leaving the folder, following links, the Startup folder, unknown screen-reader commands and other websites are all refused.
+```sh
+npx tauri build --debug --no-bundle
+node --experimental-strip-types e2e/make-home.ts /tmp/pfd
+xvfb-run -a node e2e/run.mjs /tmp/pfd /tmp/pfd/capture.png /tmp/pfd/ocr.json
+```
 
-### Code style
+It checks the 1.0.x import, every tab, the page's safety rules (no outside requests, no `eval`, no unlisted commands, addresses built by the app), the screen reader's capture/OCR/pixels, and that a typed price reaches the database.
 
-JavaScript and CSS are formatted with [Prettier](https://prettier.io) (`.prettierrc.json`): `npx prettier --write "web/src/**/*.{js,css}" "desktop/*.{js,mjs}"`. The HTML parts are left as written, because whitespace there can change how the page looks.
+## Releases and CI
+
+[`.github/workflows/build.yml`](.github/workflows/build.yml): every push and pull request runs the tests, the end-to-end test and a Windows build (installer downloadable from the run for 14 days). A tag `vX.Y.Z` also publishes the release: the installer, its SHA-256 checksum, its signature and `latest.json` for the updater. See [docs/RELEASING.md](docs/RELEASING.md).
 
 ## Data sources and credits
 
@@ -188,7 +139,7 @@ JavaScript and CSS are formatted with [Prettier](https://prettier.io) (`.prettie
 - Perfect essence reforge odds: 463 reforges logged by the author (marked incomplete in the app).
 - Soul core and other pools use equal odds as a placeholder until better data exists. Your own tally (Reforge → Advanced) can replace any of them.
 
-Music: a Hava Nagila recording (`web/assets/hava-nagila.mp3`) included under a licence that permits redistribution.
+Music: a Hava Nagila recording (`ui/src/assets/hava-nagila.mp3`) included under a licence that permits redistribution.
 
 Item names and pictures belong to Grinding Gear Games. Pictures are loaded from GGG's image server when the app shows them and cached on your computer; none are included here.
 

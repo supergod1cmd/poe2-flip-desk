@@ -1,15 +1,15 @@
 # build output
 node_modules/
-desktop/dist/
-desktop/app/
-web/dist/
-
-# local overrides (e.g. web/local/song.b64; see web/build.mjs)
-web/local/
+ui/dist/
+src-tauri/target/
 
 # personal data — never commit
 state*.json
 *.jsonl
 captures/
+*.db
+*.db-wal
+*.db-shm
 .env
-ui/dist/
+# the update signing key (only the public key goes in tauri.conf.json)
+*.key

@@ -49,6 +49,29 @@ jobs:
           cargo clippy --locked --all-targets -- -D warnings
           cargo test --locked
 
+  e2e:
+    name: End to end (Linux, the real app)
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+      - name: System libraries, the WebKit driver and a virtual screen
+        run: sudo apt-get update && sudo apt-get install -y libwebkit2gtk-4.1-dev librsvg2-dev libxdo-dev libssl-dev libayatana-appindicator3-dev webkit2gtk-driver xvfb
+      - run: npm ci --no-audit --no-fund
+      - name: tauri-driver
+        run: cargo install tauri-driver --locked --version 2.2.0
+      - name: Build the app (debug, with the test switches)
+        run: npx tauri build --debug --no-bundle
+      - name: Drive it
+        run: |
+          node --experimental-strip-types e2e/make-home.ts "$RUNNER_TEMP/home"
+          xvfb-run -a node e2e/run.mjs "$RUNNER_TEMP/home" "$RUNNER_TEMP/home/capture.png" "$RUNNER_TEMP/home/ocr.json"
+
   windows:
     name: Windows installer
     needs: test
@@ -134,7 +157,7 @@ jobs:
 
   publish:
     name: Publish the release
-    needs: windows
+    needs: [windows, e2e]
     if: needs.windows.outputs.release == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 10
