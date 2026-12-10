@@ -181,6 +181,8 @@ jobs:
             if (-not (Test-Path $db)) { throw "1.1 did not create its database" }
           }
           if (-not (Test-Path "$env:USERPROFILE\PoE2 Flip Desk\state.json")) { throw "state.json should be kept" }
+          # the database appears first, then the import finishes: wait for it
+          for ($i = 0; $i -lt 30 -and (Test-Path "$env:USERPROFILE\PoE2 Flip Desk\ninja.json"); $i++) { Start-Sleep 1 }
           if (Test-Path "$env:USERPROFILE\PoE2 Flip Desk\ninja.json") { throw "1.0.x temporary files should be removed" }
           Get-Process 'PoE2 Flip Desk' -ErrorAction SilentlyContinue | Stop-Process -Force
           "ok: upgrade from 1.0.5 works"
