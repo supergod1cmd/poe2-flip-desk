@@ -71,7 +71,7 @@
   "mainBinaryName": "PoE2 Flip Desk",
   "plugins": {
     "updater": {
-      "pubkey": "",
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDcwM0VCMjdBNjJERjk3RUIKUldUcmw5OWllckkrY0RBUTcrRXo1Qndmc0pPbCtQRXg2aXlSSzRMUTFQVkVaUUpHVUo1cHlMUkEK",
       "endpoints": [
         "https://github.com/supergod1cmd/poe2-flip-desk/releases/latest/download/latest.json"
       ],
