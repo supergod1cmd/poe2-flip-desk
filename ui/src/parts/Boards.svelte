@@ -1,4 +1,5 @@
-<!-- Live → Flips: every currency you have read with the best way to flip it, and the recipes that pay. -->
+<!-- Live → Flips: every currency you have read with the best way to flip it, the recipes that pay, and trade ideas
+     to check from GGG's hourly data. -->
 <script lang="ts">
   import { untrack } from 'svelte';
   import { BASES, cls, liveRecRows, liveRows, pct, routeLine } from '@pfd/core';
@@ -10,6 +11,7 @@
   import Chain from './Chain.svelte';
   import RouteSteps from './RouteSteps.svelte';
   import RatioBox from './RatioBox.svelte';
+  import ToCheck from './ToCheck.svelte';
 
   // The table does not redraw while you type in it (as 1.0.x): it catches up when you leave it.
   let box: HTMLDivElement | undefined = $state();
@@ -166,4 +168,5 @@
     </div>
     <p class="small dim" style="margin-top:6px">Best mix of Exalted and Chaos, from the prices you read · open one for the exact orders</p>
   {/if}
+  <ToCheck />
 </div>

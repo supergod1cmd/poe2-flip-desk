@@ -1026,3 +1026,36 @@ td.n > div.tline {
     font-size: 14px;
   }
 }
+/* Arbitrage, Flip and "To check" */
+.ckchain {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.ckc {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.ggline {
+  margin-top: 8px;
+}
+.cklegs {
+  margin: 6px 0 0;
+  padding-left: 1.2em;
+  font-size: 13.5px;
+  color: var(--mute);
+}
+.cklegs li {
+  margin: 4px 0;
+}
+.cklegs b {
+  color: var(--ink);
+}
+.ckidea {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}

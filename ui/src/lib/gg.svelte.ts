@@ -1,10 +1,12 @@
-// GGG's public hourly summary of the Currency Exchange (for market making): the last 24 hours, kept in
-// the database between runs. Ported from 1.0.x 24-market-making.js (ggLoadCache, ggIds, ggUpdate, ggMaybe).
+// GGG's public hourly summary of the Currency Exchange (market making, Arbitrage, Flip and "To check"): the last
+// 24 hours, kept in the database between runs. Ported from 1.0.x 24-market-making.js (ggLoadCache, ggIds, ggUpdate,
+// ggMaybe). Version 2 keeps every pair; older caches (Exalted, Chaos and Divine pairs only) are downloaded again.
 import { ggEmpty, ggIdsFromRepoe, ggLeague, ggParseHour, type GGData } from '@pfd/core';
 import { app } from './app.svelte';
 import * as api from './api';
 
 const sleep = (ms: number) => new Promise(r => setTimeout(r, ms));
+const CACHE_V = 2;
 
 class GG {
   /** the data; replaced (never mutated in place) so screens see changes through `ver` */
@@ -13,7 +15,7 @@ class GG {
   busy = $state(false);
   msg = $state('');
   loaded = false;
-  /** the Market making tab is open (only then is the data kept fresh) */
+  /** a screen that uses the data has been opened (only then is it kept fresh) */
   wanted = false;
   delay = 1200;
 
@@ -22,7 +24,8 @@ class GG {
     this.loaded = true;
     try {
       const o = await api.cacheGet<any>('gg');
-      if (o) Object.assign(this.data, { hours: o.hours || {}, league: o.league || '', t: o.t || 0 });
+      if (o && o.v === CACHE_V)
+        Object.assign(this.data, { hours: o.hours || {}, league: o.league || '', t: o.t || 0 });
     } catch {}
     try {
       const ids = await api.cacheGet<Record<string, string>>('ggids');
@@ -71,7 +74,12 @@ class GG {
       for (const h of Object.keys(this.data.hours)) if (+h < H - 23 * 3600) delete this.data.hours[h];
       this.data.t = Date.now();
       this.msg = '';
-      await api.cachePut('gg', { league: this.data.league, t: this.data.t, hours: this.data.hours });
+      await api.cachePut('gg', {
+        v: CACHE_V,
+        league: this.data.league,
+        t: this.data.t,
+        hours: this.data.hours
+      });
       if (manual) app.toast('Hourly data updated');
     } catch (e) {
       this.msg = 'Could not load the GGG hourly data: ' + errText(e);
@@ -79,6 +87,11 @@ class GG {
       this.busy = false;
       this.ver++;
     }
+  }
+  /** A screen that uses the data: keep it fresh from now on. */
+  want() {
+    this.wanted = true;
+    this.maybe();
   }
   maybe() {
     if (!this.wanted || !app.info || app.info.platform !== 'windows') return;
