@@ -152,18 +152,21 @@ jobs:
           Get-ChildItem out | Format-Table Name, Length
       - name: Upgrade test (1.0.5 installed → this installer, as 1.0.5's updater runs it)
         if: steps.ver.outputs.release != 'true'
+        timeout-minutes: 12
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           $ErrorActionPreference = 'Stop'
           gh release download v1.0.5 -R $env:GITHUB_REPOSITORY -p 'PoE2-Flip-Desk-Setup-1.0.5.exe' -D old
-          Start-Process -Wait -FilePath old/PoE2-Flip-Desk-Setup-1.0.5.exe -ArgumentList '/S'
+          # wait for the installer itself only (Start-Process -Wait would also wait for the app it opens)
+          function Run($f, $a) { $p = Start-Process -FilePath $f -ArgumentList $a -PassThru; if (-not $p.WaitForExit(300000)) { throw "$f did not finish" }; $p.ExitCode }
+          Run 'old/PoE2-Flip-Desk-Setup-1.0.5.exe' @('/S') | Out-Null
           $old = "$env:LOCALAPPDATA\Programs\PoE2 Flip Desk"
           if (-not (Test-Path "$old\PoE2 Flip Desk.exe")) { throw "1.0.5 did not install" }
           node --experimental-strip-types e2e/make-home.ts $env:USERPROFILE
           $new = Get-ChildItem out/PoE2-Flip-Desk-Setup-*.exe | Select-Object -First 1
-          Start-Process -Wait -FilePath $new.FullName -ArgumentList '/S', '--force-run'
+          "installer exit code: " + (Run $new.FullName @('/S', '--force-run'))
           if (Test-Path "$old\PoE2 Flip Desk.exe") { throw "1.0.5 was not removed" }
           if (Test-Path 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\6e172681-4d8f-5f4a-8d92-a5056b09d68e') { throw "1.0.5's uninstall entry is still there" }
           $exe = "$env:LOCALAPPDATA\PoE2 Flip Desk\PoE2 Flip Desk.exe"
