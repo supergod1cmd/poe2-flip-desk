@@ -1,7 +1,4 @@
-# kept exactly as written: HTML whitespace can change how the page looks
-web/src/page.html
-web/src/template/
-web/dist/
-desktop/dist/
-desktop/app/
 node_modules/
+ui/dist/
+src-tauri/target/
+src-tauri/gen/

@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-scan-pixels"
+description = "Enables the scan_pixels command without any pre-configured scope."
+commands.allow = ["scan_pixels"]
+
+[[permission]]
+identifier = "deny-scan-pixels"
+description = "Denies the scan_pixels command without any pre-configured scope."
+commands.deny = ["scan_pixels"]

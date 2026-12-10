@@ -1,10 +1,16 @@
 name: Build and release
 
-# main / pull requests: smoke test + Windows installer (downloadable from the run)
-# tag vX.Y.Z (pushed, or created with a published GitHub release): also publishes the release
+# main, pull requests and the v1.1 branch: tests + a Windows installer (downloadable from the run).
+# A tag vX.Y.Z (pushed, or made by publishing a GitHub release) also publishes the release, signed.
+#
+# Safety:
+# - actions are pinned to exact commits; only GitHub's own actions are used
+# - building has read-only access; only the small publish job can write, and it runs no build tools
+# - the update signing key is given only to the tag build, never to pull requests or branches
+# - no Supabase details are ever built in here (private installers for a group are made locally)
 on:
   push:
-    branches: [main]
+    branches: [main, v1.1]
     tags: ['v*.*.*']
   pull_request:
   release:
@@ -15,91 +21,206 @@ permissions:
   contents: read
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: ${{ !startsWith(github.ref, 'refs/tags/') }}
+  group: ${{ github.workflow }}-${{ github.event.release.tag_name || github.ref }}
+  cancel-in-progress: true
 
 jobs:
-  smoke-test:
-    name: Tests (Linux, stand-in screen reader)
+  test:
+    name: Tests (Linux)
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 40
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          node-version: 20
-          cache: npm
-          cache-dependency-path: desktop/package-lock.json
-      - name: Install dependencies
-        working-directory: desktop
-        run: npm ci --no-audit --no-fund
-      - name: Run the tests (smoke, updater, maths)
-        working-directory: desktop
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+      - name: System libraries for Tauri
+        run: sudo apt-get update && sudo apt-get install -y libwebkit2gtk-4.1-dev librsvg2-dev libxdo-dev libssl-dev libayatana-appindicator3-dev
+      - run: npm ci --no-audit --no-fund
+      - name: Calculations (core)
+        run: npm test -w core
+      - name: Screens (ui)
+        run: npm run check -w ui && npm run build -w ui
+      - name: Desktop side (Rust)
+        working-directory: src-tauri
         run: |
-          command -v xvfb-run >/dev/null || (sudo apt-get update && sudo apt-get install -y xvfb)
-          npm test
+          cargo clippy --locked --all-targets -- -D warnings
+          cargo test --locked
+
+  e2e:
+    name: End to end (Linux, the real app)
+    # 24.04: its WebKit driver package matches the WebKitGTK the app is built with
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+      - name: System libraries, the WebKit driver and a virtual screen
+        run: sudo apt-get update && sudo apt-get install -y libwebkit2gtk-4.1-dev librsvg2-dev libxdo-dev libssl-dev libayatana-appindicator3-dev webkit2gtk-driver xvfb
+      - run: npm ci --no-audit --no-fund
+      - name: tauri-driver
+        run: cargo install tauri-driver --locked --version 2.2.0
+      - name: Build the app (debug, with the test switches)
+        run: npx tauri build --debug --no-bundle
+      - name: Drive it
+        run: |
+          node --experimental-strip-types e2e/make-home.ts "$RUNNER_TEMP/home"
+          xvfb-run -a node e2e/run.mjs "$RUNNER_TEMP/home" "$RUNNER_TEMP/home/capture.png" "$RUNNER_TEMP/home/ocr.json"
 
   windows:
     name: Windows installer
-    needs: smoke-test
+    needs: test
     runs-on: windows-latest
-    timeout-minutes: 40
-    permissions:
-      contents: write
+    timeout-minutes: 60
+    outputs:
+      version: ${{ steps.ver.outputs.version }}
+      tag: ${{ steps.ver.outputs.tag }}
+      release: ${{ steps.ver.outputs.release }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          node-version: 20
-          cache: npm
-          cache-dependency-path: desktop/package-lock.json
-      - name: Install NSIS
-        shell: pwsh
-        run: |
-          if (-not (Test-Path "${env:ProgramFiles(x86)}\NSIS\makensis.exe")) { choco install nsis -y --no-progress }
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+      - run: npm ci --no-audit --no-fund
       - name: Work out the version
         id: ver
         shell: pwsh
+        env:
+          TAG: ${{ github.event.release.tag_name || github.ref_name }}
         run: |
-          if ($env:GITHUB_REF -like 'refs/tags/v*') { $v = $env:GITHUB_REF_NAME -replace '^[vV]\.?', '' }
-          else { $v = (Get-Content desktop/package.json -Raw | ConvertFrom-Json).version }
-          if ($v -notmatch '^\d+\.\d+\.\d+$') { throw "Tag must look like v1.2.3 (got '$v')" }
+          $v = (Get-Content package.json -Raw | ConvertFrom-Json).version
+          $isTag = ($env:GITHUB_REF -like 'refs/tags/v*') -or ($env:GITHUB_EVENT_NAME -eq 'release')
+          if ($isTag) {
+            $t = $env:TAG -replace '^[vV]\.?', ''
+            if ($t -ne $v) { throw "The tag ($env:TAG) and package.json ($v) disagree: set the version in package.json first" }
+            $pub = (Get-Content src-tauri/tauri.conf.json -Raw | ConvertFrom-Json).plugins.updater.pubkey
+            if (-not $pub) { throw "No update public key in src-tauri/tauri.conf.json (plugins.updater.pubkey): see docs/RELEASING.md" }
+          }
           "version=$v" >> $env:GITHUB_OUTPUT
-      - name: Build the installer
-        shell: pwsh
-        run: ./desktop/build.ps1 -Version ${{ steps.ver.outputs.version }}
-      - name: Name and checksum
-        id: sum
-        shell: pwsh
+          "tag=$env:TAG" >> $env:GITHUB_OUTPUT
+          "release=$($isTag.ToString().ToLower())" >> $env:GITHUB_OUTPUT
+      - name: "Rust tests (Windows parts included: capture and text recognition)"
+        working-directory: src-tauri
         run: |
-          $v = '${{ steps.ver.outputs.version }}'
-          $name = "PoE2-Flip-Desk-Setup-$v.exe"
-          Copy-Item "desktop/dist/PoE2 Flip Desk Setup $v.exe" "desktop/dist/$name"
-          $h = (Get-FileHash "desktop/dist/$name" -Algorithm SHA256).Hash.ToLower()
-          "$h  $name" | Out-File -Encoding ascii "desktop/dist/$name.sha256"
-          "file=$name" >> $env:GITHUB_OUTPUT
-          "sha=$h" >> $env:GITHUB_OUTPUT
-      - uses: actions/upload-artifact@v4
+          cargo clippy --locked --all-targets -- -D warnings
+          cargo test --locked -- --nocapture
+      - name: Build the app and installer
+        if: steps.ver.outputs.release != 'true'
+        run: npx tauri build
+      - name: Build the app and installer (signed for updates)
+        if: steps.ver.outputs.release == 'true'
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        run: npx tauri build --config src-tauri/tauri.release.json
+      - name: Name, checksum and update information
+        shell: pwsh
+        env:
+          V: ${{ steps.ver.outputs.version }}
+          TAG: ${{ steps.ver.outputs.tag }}
+          REL: ${{ steps.ver.outputs.release }}
+        run: |
+          New-Item -ItemType Directory -Force out | Out-Null
+          $src = Get-ChildItem "src-tauri/target/release/bundle/nsis/*_x64-setup.exe" | Select-Object -First 1
+          if (-not $src) { throw "no installer was built" }
+          # the name 1.0.x's updater looks for
+          $name = "PoE2-Flip-Desk-Setup-$env:V.exe"
+          Copy-Item $src.FullName "out/$name"
+          $h = (Get-FileHash "out/$name" -Algorithm SHA256).Hash.ToLower()
+          "$h  $name" | Out-File -Encoding ascii "out/$name.sha256"
+          if ($env:REL -eq 'true') {
+            $sig = (Get-Content ($src.FullName + '.sig') -Raw).Trim()
+            Copy-Item ($src.FullName + '.sig') "out/$name.sig"
+            $url = "https://github.com/$env:GITHUB_REPOSITORY/releases/download/$env:TAG/$name"
+            $entry = @{ signature = $sig; url = $url }
+            $j = [ordered]@{
+              version = $env:V
+              notes = "PoE2 Flip Desk $env:V"
+              pub_date = (Get-Date).ToUniversalTime().ToString("yyyy-MM-ddTHH:mm:ssZ")
+              platforms = [ordered]@{ 'windows-x86_64-nsis' = $entry; 'windows-x86_64' = $entry }
+            }
+            $j | ConvertTo-Json -Depth 5 | Out-File -Encoding utf8NoBOM out/latest.json
+          }
+          Get-ChildItem out | Format-Table Name, Length
+      - name: Upgrade test (1.0.5 installed → this installer, as 1.0.5's updater runs it)
+        if: steps.ver.outputs.release != 'true'
+        timeout-minutes: 12
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          gh release download v1.0.5 -R $env:GITHUB_REPOSITORY -p 'PoE2-Flip-Desk-Setup-1.0.5.exe' -D old
+          # wait for the installer itself only (Start-Process -Wait would also wait for the app it opens)
+          function Run($f, $a) { $p = Start-Process -FilePath $f -ArgumentList $a -PassThru; if (-not $p.WaitForExit(300000)) { throw "$f did not finish" }; $p.ExitCode }
+          Run 'old/PoE2-Flip-Desk-Setup-1.0.5.exe' @('/S') | Out-Null
+          $old = "$env:LOCALAPPDATA\Programs\PoE2 Flip Desk"
+          if (-not (Test-Path "$old\PoE2 Flip Desk.exe")) { throw "1.0.5 did not install" }
+          node --experimental-strip-types e2e/make-home.ts $env:USERPROFILE
+          $new = Get-ChildItem out/PoE2-Flip-Desk-Setup-*.exe | Select-Object -First 1
+          "installer exit code: " + (Run $new.FullName @('/S', '--force-run'))
+          if (Test-Path "$old\PoE2 Flip Desk.exe") { Get-ItemProperty 'HKCU:\Software\PoE2FlipDesk' -ErrorAction SilentlyContinue; Get-ChildItem $old | Select-Object -First 8 Name; throw "1.0.5 was not removed" }
+          if (Test-Path 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\PoE2FlipDesk') { throw "1.0.5's uninstall entry is still there" }
+          $exe = "$env:LOCALAPPDATA\PoE2 Flip Desk\PoE2 Flip Desk.exe"
+          if (-not (Test-Path $exe)) { throw "1.1 was not installed" }
+          $db = "$env:USERPROFILE\PoE2 Flip Desk\flipdesk.db"
+          for ($i = 0; $i -lt 30 -and -not (Test-Path $db); $i++) { Start-Sleep 1 }
+          if (Test-Path $db) { "ok: --force-run opened 1.1 and it imported the 1.0.x folder" }
+          else {
+            "note: the app did not open by itself here; starting it to check the import"
+            Start-Process -FilePath $exe
+            for ($i = 0; $i -lt 30 -and -not (Test-Path $db); $i++) { Start-Sleep 1 }
+            if (-not (Test-Path $db)) { throw "1.1 did not create its database" }
+          }
+          if (-not (Test-Path "$env:USERPROFILE\PoE2 Flip Desk\state.json")) { throw "state.json should be kept" }
+          # the database appears first, then the import finishes: wait for it
+          for ($i = 0; $i -lt 30 -and (Test-Path "$env:USERPROFILE\PoE2 Flip Desk\ninja.json"); $i++) { Start-Sleep 1 }
+          if (Test-Path "$env:USERPROFILE\PoE2 Flip Desk\ninja.json") { throw "1.0.x temporary files should be removed" }
+          Get-Process 'PoE2 Flip Desk' -ErrorAction SilentlyContinue | Stop-Process -Force
+          "ok: upgrade from 1.0.5 works"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: PoE2-Flip-Desk-Setup-${{ steps.ver.outputs.version }}
-          path: |
-            desktop/dist/${{ steps.sum.outputs.file }}
-            desktop/dist/${{ steps.sum.outputs.file }}.sha256
+          path: out/*
           retention-days: 14
-      - name: Release notes
-        if: startsWith(github.ref, 'refs/tags/v')
-        shell: pwsh
-        run: |
-          $t = Get-Content .github/release-notes.md -Raw
-          $t = $t.Replace('@VERSION@', '${{ steps.ver.outputs.version }}').Replace('@SHA256@', '${{ steps.sum.outputs.sha }}')
-          Set-Content -Path release-body.md -Value $t -Encoding utf8
-      - name: Publish the GitHub release
-        if: startsWith(github.ref, 'refs/tags/v')
-        uses: softprops/action-gh-release@v2
+
+  publish:
+    name: Publish the release
+    needs: [windows, e2e]
+    if: needs.windows.outputs.release == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          name: PoE2 Flip Desk ${{ steps.ver.outputs.version }}
-          body_path: release-body.md
-          generate_release_notes: true
-          files: |
-            desktop/dist/${{ steps.sum.outputs.file }}
-            desktop/dist/${{ steps.sum.outputs.file }}.sha256
+          persist-credentials: false
+          sparse-checkout: .github/release-notes.md
+          sparse-checkout-cone-mode: false
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
+        with:
+          name: PoE2-Flip-Desk-Setup-${{ needs.windows.outputs.version }}
+          path: out
+      - name: Create or update the GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          V: ${{ needs.windows.outputs.version }}
+          TAG: ${{ needs.windows.outputs.tag }}
+        run: |
+          set -euo pipefail
+          sha=$(cut -d' ' -f1 "out/PoE2-Flip-Desk-Setup-$V.exe.sha256")
+          sed -e "s/@VERSION@/$V/g" -e "s/@SHA256@/$sha/g" .github/release-notes.md > notes.md
+          if ! gh release view "$TAG" >/dev/null 2>&1; then
+            gh release create "$TAG" --title "PoE2 Flip Desk $V" --notes-file notes.md --verify-tag
+          fi
+          gh release upload "$TAG" out/* --clobber

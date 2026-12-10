@@ -1,0 +1,17 @@
+{
+  "name": "@pfd/core",
+  "private": true,
+  "version": "1.1.0",
+  "description": "All of PoE2 Flip Desk's calculations: pure TypeScript, no screen, no files, no network.",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "test": "vitest run",
+    "check": "tsc --noEmit -p ."
+  },
+  "devDependencies": {
+    "vitest": "^5.1.2"
+  }
+}
