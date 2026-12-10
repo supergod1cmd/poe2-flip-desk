@@ -2,6 +2,7 @@
 <script lang="ts">
   import { GROUPS, defaults, itemSearch, liveInit, normName, wipePricing } from '@pfd/core';
   import { app } from '../lib/app.svelte';
+  import { live } from '../lib/live.svelte';
   import { bnd } from '../lib/bind';
   import Icon from '../parts/Icon.svelte';
   import RatioBox from '../parts/RatioBox.svelte';
@@ -26,6 +27,8 @@
   function clearPrices() {
     wipePricing(app.st, Date.now());
     liveInit(app.st);
+    live.pending = [];
+    live.msg = null;
     app.changed();
     app.toast('Pricing cleared — only readings from now on are used');
   }

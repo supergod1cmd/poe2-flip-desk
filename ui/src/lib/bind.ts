@@ -8,7 +8,6 @@
 // `bnd(key)` gives an input its value and an oninput that stores the value and recalculates.
 import { currentGem } from '@pfd/core';
 import { app } from './app.svelte';
-import { hotkeySet } from './api';
 
 const pool = () => app.st.pools.find((p: any) => p.id === app.st.pool) || app.st.pools[0];
 const gp = (): any => currentGem(app.desk);
@@ -65,8 +64,6 @@ export function setBind(b: string, v: any): void {
     (st.rates.src = st.rates.src || {})[k[1]] = 'typed';
   } else if (k[0] === 'sc') {
     st.scan[k[1]] = k[1] === 'burst' ? v === '1' : v;
-    if (k[1] === 'hotkey')
-      hotkeySet(v).catch(e => app.toast(String(e)));
   } else if (k[0] === 'nj') {
     st.ninja[k[1]] = k[1] === 'use' ? v === '1' : v;
     if (k[1] === 'league') st.refMeta.t = 0;

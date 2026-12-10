@@ -12,11 +12,16 @@
   import Gems from './views/Gems.svelte';
   import Trends from './views/Trends.svelte';
   import Links from './views/Links.svelte';
+  import Live from './views/Live.svelte';
+  import { live } from './lib/live.svelte';
 
   let err = $state('');
   app
     .boot()
-    .then(() => applySkin(false))
+    .then(() => {
+      applySkin(false);
+      live.start();
+    })
     .catch(e => (err = String(e)));
   $effect(() => {
     document.body.dataset.view = app.view;
@@ -29,7 +34,7 @@
     <Header />
     <RatesStrip />
     <main>
-      {#if app.view === 'data'}<Data />{:else if app.view === 'recipes'}<Recipes />{:else if app.view === 'reforge'}<Reforge />{:else if app.view === 'gems'}<Gems />{:else if app.view === 'trends'}<Trends />{:else if app.view === 'links'}<Links />{:else}<section class="view"><p class="small mute">This tab is being rebuilt.</p></section>{/if}
+      {#if app.view === 'live'}<Live />{:else if app.view === 'data'}<Data />{:else if app.view === 'recipes'}<Recipes />{:else if app.view === 'reforge'}<Reforge />{:else if app.view === 'gems'}<Gems />{:else if app.view === 'trends'}<Trends />{:else if app.view === 'links'}<Links />{/if}
     </main>
     <Modal />
     <Toast />

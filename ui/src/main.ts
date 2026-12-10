@@ -18,4 +18,4 @@ import App from './App.svelte';
 mount(App, { target: document.getElementById('app')! });
 
 // test builds only (vite build --mode test): lets the side-by-side checks reach the app state
-if (import.meta.env.MODE === 'test') import('./lib/app.svelte').then(m => ((window as any).__pfd = { app: m.app }));
+if (import.meta.env.MODE === 'test') Promise.all([import('./lib/app.svelte'), import('./lib/live.svelte')]).then(([a, l]) => ((window as any).__pfd = { app: a.app, live: l.live }));
