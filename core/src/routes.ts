@@ -1,5 +1,6 @@
-// The Live screen's flips: the best way to flip each currency through Exalted, Chaos and Divine,
-// right now (walking the listed prices) or with your own orders. Ported from 1.0.x 22-live-routes.js.
+// Currency Desk → Flips: the best way to flip each currency through Exalted, Chaos and Divine, right now (walking
+// the listed prices) or with your own orders, at your trade size or the size you set for that flip.
+// Ported from 1.0.x 22-live-routes.js.
 import { BASE, BASES, BID, BNAME, perK, type Desk, type Pair } from './desk.ts';
 import type { Named } from './flip.ts';
 import type { Item, Market } from './model.ts';
@@ -86,6 +87,10 @@ export interface Route {
   gold?: number;
   pex?: number;
   pg?: number;
+  /** the size was set with − / + on the Flips tab */
+  manual?: boolean;
+  /** "now" at the size you set: the listed stock ran out first, so this is all of it */
+  capped?: boolean;
 }
 
 function swapOf(d: Desk, r: Route, m: number): { q: number; v: number } {
@@ -155,6 +160,88 @@ function ordRound(d: Desk, r: Route, pb: number, ps: number, budget: number): Ch
   return null;
 }
 
+/** "Now" for 1, 2, … N items, walking down the listed prices: out[n - 1] (null where a step gives less than one
+ *  whole unit; the list ends where the stock runs out). */
+function nowSizes(d: Desk, r: Route, asks: Level[], bids: Level[], N: number): (Chain | null)[] {
+  const out: (Chain | null)[] = [];
+  if (!asks.length || !bids.length) return out;
+  let ai = 0,
+    al = asks[0][1],
+    bi = 0,
+    bl = bids[0][1],
+    cost = 0,
+    proc = 0;
+  for (let n = 1; n <= N; n++) {
+    while (al <= 1e-9 && ai < asks.length - 1) {
+      ai++;
+      al = asks[ai][1];
+    }
+    while (bl <= 1e-9 && bi < bids.length - 1) {
+      bi++;
+      bl = bids[bi][1];
+    }
+    if (al <= 1e-9 || bl <= 1e-9) break;
+    cost += asks[ai][0];
+    proc += bids[bi][0];
+    al -= 1;
+    bl -= 1;
+    const k = Math.ceil(cost - 1e-9),
+      m = Math.floor(proc + 1e-9);
+    const w = k >= 1 && m >= 1 ? swapOf(d, r, m) : { q: 0, v: 0 };
+    out.push(w.q >= 1 ? { n, k, m, v: w.v, q: w.q, g: w.q / k, ai, bi } : null);
+  }
+  return out;
+}
+/** "Orders" for exactly n items (null when a step gives less than one whole unit). */
+function ordAt(d: Desk, r: Route, pb: number, ps: number, n: number): Chain | null {
+  const k = Math.ceil(n * pb - 1e-9),
+    m = Math.floor(n * ps + 1e-9);
+  if (k < 1 || m < 1) return null;
+  const w = swapOf(d, r, m);
+  return w.q >= 1 ? { n, k, m, v: w.v, q: w.q, g: w.q / k } : null;
+}
+/** A flip at the size you set: exactly n items, or as many as the listed stock allows ("now"). */
+function sizedRound(d: Desk, r: Route, n: number): Chain | null {
+  if (r.kind === 'orders') {
+    for (let t = n; t >= 1 && t > n - 50; t--) {
+      const c = ordAt(d, r, r.pb as number, r.ps as number, t);
+      if (c) return c;
+    }
+    return null;
+  }
+  const all = nowSizes(d, r, r.buyL as Level[], r.sellL as Level[], n);
+  for (let i = all.length - 1; i >= 0; i--)
+    if (all[i]) {
+      r.capped = (all[i] as Chain).n < n;
+      return all[i];
+    }
+  return null;
+}
+/** Your trade size in the route's start currency. */
+const budgetIn = (d: Desk, A: Market) => d.bankEx() * (A === 'ex' ? 1 : d.convBest('ex', A).v) || 1;
+
+/** The − / + steps for one flip (as Arbitrage's): sizes that make a profit after rounding to whole units, each
+ *  step at least 25% more profit than the one before. "Now" stops where the listed stock runs out. */
+export function flipLadder(d: Desk, r: Route): Chain[] {
+  let all: (Chain | null)[];
+  if (r.kind === 'now') all = nowSizes(d, r, r.buyL as Level[], r.sellL as Level[], 3000);
+  else {
+    const n0 = Math.max(1, Math.floor(budgetIn(d, r.A) / (r.pb as number) + 1e-9));
+    const N = Math.min(3000, Math.max(500, n0 * 20));
+    all = [];
+    for (let n = 1; n <= N; n++) all.push(ordAt(d, r, r.pb as number, r.ps as number, n));
+  }
+  const lad: Chain[] = [];
+  for (const c of all) {
+    if (!c || c.q <= c.k) continue;
+    const L = lad[lad.length - 1],
+      pa = L ? L.q - L.k : 0,
+      p = c.q - c.k;
+    if (!L || (p > pa && p >= pa * 1.25)) lad.push(c);
+  }
+  return lad;
+}
+
 /** A base currency as an item (or just its name when not in your list). */
 export const BI = (d: Desk, k: Market): Named => d.item(BID[k]) || { id: BID[k], name: BNAME[k] };
 
@@ -177,6 +264,8 @@ function routeGold(d: Desk, r: Route, it: Item): void {
 
 /** Every way to flip one currency, best first. */
 export function routesOf(d: Desk, it: Item): Route[] {
+  // the size you set for this flip with − / + on the Flips tab (items), else your trade size
+  const want = (d.st.flipN && d.st.flipN[it.id]) || 0;
   const D = {} as Record<Market, ReturnType<typeof depthOf>>;
   BASES.forEach(([m]) => (D[m] = depthOf(d, it, m)));
   const out: Route[] = [];
@@ -187,7 +276,7 @@ export function routesOf(d: Desk, it: Item): Route[] {
       const a = D[A],
         b = D[B];
       const ct = A === B ? Infinity : d.convT(B, A) || 0;
-      const budget = d.bankEx() * (A === 'ex' ? 1 : d.convBest('ex', A).v) || 1;
+      const budget = budgetIn(d, A);
       if (a.asks.length && b.bids.length) {
         const r: Route = {
           kind: 'now',
@@ -200,7 +289,8 @@ export function routesOf(d: Desk, it: Item): Route[] {
           t: Math.min(a.S.tb, b.S.ts, ct),
           ch: null
         };
-        r.ch = nowRound(d, r, a.asks, b.bids, budget);
+        r.ch = want > 0 ? sizedRound(d, r, want) : nowRound(d, r, a.asks, b.bids, budget);
+        r.manual = want > 0;
         if (r.ch) {
           r.m = r.ch.g;
           r.warn = (r.ch.ai || 0) > 0 || (r.ch.bi || 0) > 0 || thinL(a.asks) || thinL(b.bids);
@@ -227,7 +317,8 @@ export function routesOf(d: Desk, it: Item): Route[] {
           t: Math.min(a.S.ts, b.S.tb, ct),
           ch: null
         };
-        r.ch = ordRound(d, r, pb, ps, budget);
+        r.ch = want > 0 ? sizedRound(d, r, want) : ordRound(d, r, pb, ps, budget);
+        r.manual = want > 0;
         if (r.ch) {
           r.m = r.ch.g;
           r.warn = r.thinB || r.thinS;

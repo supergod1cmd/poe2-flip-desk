@@ -1,7 +1,8 @@
-<!-- Currency Desk → Flips: every currency you have read with the best way to flip it. -->
+<!-- Currency Desk → Flips: every currency you have read with the best way to flip it, at your trade size or the size
+     you set for that flip with − / +. -->
 <script lang="ts">
   import { untrack } from 'svelte';
-  import { BASES, cls, liveRows, pct, routeLine } from '@pfd/core';
+  import { BASES, BNAME, cls, flipLadder, fnum, liveRows, pct, routeLine, type Chain as Size } from '@pfd/core';
   import { app } from '../lib/app.svelte';
   import { live } from '../lib/live.svelte';
   import Icon from './Icon.svelte';
@@ -11,7 +12,8 @@
   import RouteSteps from './RouteSteps.svelte';
   import RatioBox from './RatioBox.svelte';
 
-  // The table does not redraw while you type in it (as 1.0.x): it catches up when you leave it.
+  // The table does not redraw while you type in it (as 1.0.x): it catches up when you leave the box. Buttons
+  // (sort, − / +) redraw at once.
   let box: HTMLDivElement | undefined = $state();
   let typing = $state(false);
   let ver = $state(0);
@@ -22,9 +24,21 @@
   });
   const D = $derived.by(() => {
     void ver;
-    return { rows: liveRows(app.desk) };
+    const d = app.desk;
+    // each flip's − / + steps (sizes that pay after rounding, each at least 25% more profit)
+    return { rows: liveRows(d).map(x => ({ ...x, lad: x.br.pick ? flipLadder(d, x.br.pick) : [] })), bank: d.bankEx() };
   });
   const money = (v: number, s?: boolean) => app.desk.money(v, s);
+  /** − / + : the next smaller or bigger size on the steps; 0 goes back to your trade size */
+  function size(id: string, lad: Size[], n: number, dl: number) {
+    app.st.flipN = app.st.flipN || {};
+    const x = dl < 0 ? lad.filter(c => c.n < n).pop() : dl > 0 ? lad.find(c => c.n > n) : null;
+    if (x) app.st.flipN[id] = x.n;
+    else if (!dl) delete app.st.flipN[id];
+    else return;
+    app.changed();
+  }
+  const costEx = (p: any) => (p.ch ? p.ch.k * (p.A === 'ex' ? 1 : app.desk.exPer(p.A, 'sell')) : NaN);
   function toggle(id: string) {
     app.st.open['L' + id] = !app.st.open['L' + id];
     app.changed(false);
@@ -35,6 +49,41 @@
   }
 </script>
 
+{#snippet sz(p: any, it: any, lad: Size[])}{@const c = p.ch}{@const cost = costEx(p)}{@const over = cost > D.bank * 1.05}<div
+    class={'mmsz' + (over ? ' over' : '')}
+  >
+    <button
+      class="pm"
+      disabled={!lad.some(x => x.n < c.n)}
+      aria-label="Smaller flip"
+      title="Next smaller size that still makes money"
+      onclick={e => {
+        e.stopPropagation();
+        size(it.id, lad, c.n, -1);
+      }}>−</button
+    ><span
+      >buy <b>{fnum(c.n, 0)}</b> for {fnum(c.k, 0)}
+      {BNAME[p.A as keyof typeof BNAME]}{#if p.A !== 'ex'}{' '}≈ {money(cost)}{/if}</span
+    ><button
+      class="pm"
+      disabled={!lad.some(x => x.n > c.n)}
+      aria-label="Bigger flip"
+      title="Next bigger size that makes more"
+      onclick={e => {
+        e.stopPropagation();
+        size(it.id, lad, c.n, 1);
+      }}>+</button
+    >{#if p.manual}<button
+        class="linkb"
+        title="Go back to your trade size"
+        onclick={e => {
+          e.stopPropagation();
+          size(it.id, lad, c.n, 0);
+        }}>auto</button
+      >{/if}{#if p.capped}<span title="The listed stock runs out before the size you set"> · all the listed stock</span>{/if}{#if over}<span>
+        · over your trade size</span
+      >{/if}
+  </div>{/snippet}
 {#snippet blk(r: any, it: any, lab: string)}<div class="rblk">
     <div class="rh">
       <b>{lab}</b>{#if r}{' '}<span class="margin {cls(r.m)}">{pct(r.m)}</span>{:else}{' '}<span class="small dim">needs more prices</span>{/if}
@@ -46,7 +95,7 @@
 
 <div
   bind:this={box}
-  onfocusin={() => (typing = true)}
+  onfocusin={e => (typing = e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement || e.target instanceof HTMLTextAreaElement)}
   onfocusout={e => {
     if (!(e.relatedTarget instanceof Node && box?.contains(e.relatedTarget))) setTimeout(() => (typing = false), 0);
   }}
@@ -73,13 +122,13 @@
           ></thead
         >
         <tbody>
-          {#each D.rows as { it, br } (it.id)}
+          {#each D.rows as { it, br, lad } (it.id)}
             {@const p = br.pick as any}
             {@const o = !!app.st.open['L' + it.id]}
             <tr class="lrw" onclick={() => toggle(it.id)}
               ><td class="first"><div class="it"><Icon {it} z={26} /><div class="nm">{it.name}</div></div></td><td data-l="Best way" class="small"
                 >{#if p}<div class="bw"><span class="kind {p.kind}">{p.kind === 'now' ? 'now' : 'orders'}</span><Chain r={p} {it} z={18} /></div
-                  >{:else}<span class="dim">needs a buy and a sell price</span>{/if}</td
+                  >{#if p.ch}{@render sz(p, it, lad)}{/if}{:else}<span class="dim">needs a buy and a sell price</span>{/if}</td
               ><td class="n" data-l="Margin"
                 >{#if p}<span class="margin {cls(p.m)}">{pct(p.m)}</span>{#if p.warn}{' '}<span
                       class="tw"
