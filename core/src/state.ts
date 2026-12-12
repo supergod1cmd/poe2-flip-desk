@@ -251,6 +251,7 @@ export function wipePricing(st: State, cut: number): void {
     delete st.refMeta.n;
   }
   st.mmN = {};
+  st.flipN = {};
   st.example = false;
   st.priceCut = cut;
   if (st.ninja) st.ninja.use = false;

@@ -1,4 +1,4 @@
-<!-- The exact trades of a route, in whole items, within your trade size and the listed stock. -->
+<!-- The exact trades of a route, in whole items, within your trade size (or the size you set) and the listed stock. -->
 <script lang="ts">
   import { BNAME, cls, fnum, pct, rIn, rOut, thinL, walkTxt } from '@pfd/core';
   import { app } from '../lib/app.svelte';
@@ -49,7 +49,7 @@
 <p class="small" style="margin:6px 0 0">
   {n0(c.k)}
   {A} in, {n0(c.q)}
-  {A} out: <b class={cls(c.g)}>{c.q - c.k >= 0 ? '+' : ''}{n0(c.q - c.k)} {A}</b> — whole items, within your trade size and the listed stock{#if r.mx && Math.abs(
+  {A} out: <b class={cls(c.g)}>{c.q - c.k >= 0 ? '+' : ''}{n0(c.q - c.k)} {A}</b> — whole items, {r.manual ? (r.capped ? 'all the listed stock (less than the size you set)' : 'at the size you set') : 'within your trade size and the listed stock'}{#if r.mx && Math.abs(
       r.mx - c.g
     ) > 0.0005}{' '}<span class="dim">({pct(r.mx)} at the best prices alone)</span>{/if}.
 </p>
