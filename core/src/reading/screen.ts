@@ -42,6 +42,10 @@ export interface NameRead {
   s: number;
   b?: Box | null;
   nw?: boolean;
+  /** the name was cut off (only "Greater Essence of" was read): it fits several items, so it isn't guessed */
+  cut?: boolean;
+  /** read from two lines (a long name wraps) */
+  two?: boolean;
 }
 export type Rect = [number, number, number, number];
 export interface Zones {
@@ -294,6 +298,9 @@ export function nameDict(d: Desk): NameDict {
 export function matchName(text: string, D: NameDict): { name: string; id: string | null; s: number } | null {
   const t = normName(text);
   if (t.length < 3) return null;
+  const ex = D.get(t);
+  if (ex) return Object.assign({}, ex, { s: 1 });
+  if (isCut(t, D)) return null;
   let best: { name: string; id: string | null; s: number } | null = null;
   for (const [k, v] of D) {
     if (Math.abs(k.length - t.length) > Math.max(3, k.length * 0.3)) continue;
@@ -302,21 +309,49 @@ export function matchName(text: string, D: NameDict): { name: string; id: string
   }
   return best && best.s >= 0.78 ? best : null;
 }
+/** A name that stops short: it ends in "of" or "the", or it is the start of other names ("greater essence of" of
+ *  "greater essence of ice", "… of insulation"). Long names wrap onto a second line in the game. */
+export function isCut(text: string, D: NameDict): boolean {
+  const t = normName(text);
+  if (/\b(of|the|of the|and)$/.test(t)) return true;
+  if (D.has(t) || t.split(' ').length < 2) return false;
+  for (const k of D.keys()) if (k.length > t.length + 2 && k.startsWith(t + ' ')) return true;
+  return false;
+}
+/** The text lines that could be a name, and every pair where a long name wraps onto the line below it
+ *  ("Greater Essence of" / "Insulation", "Uncut Support Gem" / "(Level 3)"). Numbers between them (the stack size
+ *  beside the picture) are skipped: the second line starts where the first one does. */
+function nameLines(lines: OcrLine[]): { txt: string; b: Box | null; two: boolean }[] {
+  const L: { txt: string; b: Box | null }[] = [];
+  for (const ln of lines || []) {
+    const txt = String(ln.t || '').trim();
+    if (!/[a-z]{2}/i.test(txt) || NOTNAME.test(LC(txt))) continue;
+    const ws = wordsOf([ln]);
+    L.push({ txt, b: ws.length ? boxOf(ws) : null });
+  }
+  const out = L.filter(x => /[a-z]{3}/i.test(x.txt)).map(x => Object.assign({}, x, { two: false }));
+  for (const a of L)
+    for (const c of L) {
+      if (a === c || !a.b || !c.b || !/[a-z]{3}/i.test(a.txt)) continue;
+      const u = Math.max(a.b.h, c.b.h, 8),
+        dy = c.b.y - a.b.y;
+      if (dy > u * 0.6 && dy < u * 2.2 && Math.abs(c.b.x - a.b.x) < u * 1.5)
+        out.push({ txt: a.txt + ' ' + c.txt, b: boxOf([a.b, c.b]), two: true });
+    }
+  return out;
+}
 const NOTNAME = /market|ratio|ihave|iwant|placeorder|trades|available|competing|stock|currencyexchange|inventory|cosmetics/;
 export function findNames(D: NameDict, lines: OcrLine[], an: Anchors, W: number, tip: Rect | null): { want: NameRead; have: NameRead } {
   const u = (an.MR || an.AV || an.CO || { h: 18 }).h;
   const inTip = (b: Box) => !!tip && b.xc > tip[0] && b.xc < tip[0] + tip[2] && b.yc > tip[1] && b.yc < tip[1] + tip[3];
-  const c: { b: Box; txt: string; m: ReturnType<typeof matchName> }[] = [];
-  for (const ln of lines || []) {
-    const ws = wordsOf([ln]);
-    if (!ws.length) continue;
-    const b = boxOf(ws);
-    const txt = String(ln.t || '').trim();
-    if (!/[a-z]{3}/i.test(txt) || NOTNAME.test(LC(txt)) || inTip(b)) continue;
+  const c: { b: Box; txt: string; m: ReturnType<typeof matchName>; two: boolean }[] = [];
+  for (const x of nameLines(lines)) {
+    const b = x.b;
+    if (!b || inTip(b)) continue;
     if (an.MR && (b.yc < an.MR.y - u || b.yc > an.MR.y + u * 8)) continue;
-    const m = matchName(txt, D);
+    const m = matchName(x.txt, D);
     if (!m && !an.MR) continue;
-    c.push({ b, txt, m });
+    c.push({ b, txt: x.txt, m, two: x.two });
   }
   let mid = an.MR ? an.MR.xc : NaN;
   if (!(mid > 0)) {
@@ -328,9 +363,11 @@ export function findNames(D: NameDict, lines: OcrLine[], an: Anchors, W: number,
     const ref = an.MR ? an.MR.y + u * 4 : 0;
     const s = c
       .filter(x => (L ? x.b.xc < mid : x.b.xc > mid))
-      .sort((a, b) => (b.m ? b.m.s : 0) - (a.m ? a.m.s : 0) || Math.abs(a.b.yc - ref) - Math.abs(b.b.yc - ref));
+      .sort((a, b) => (b.m ? b.m.s : 0) - (a.m ? a.m.s : 0) || +b.two - +a.two || Math.abs(a.b.yc - ref) - Math.abs(b.b.yc - ref));
     const x = s[0];
-    return x ? { id: x.m ? x.m.id : null, name: x.m ? x.m.name : x.txt, read: x.txt, s: x.m ? x.m.s : 0, b: x.b } : { id: null, name: '', read: '', s: 0 };
+    return x
+      ? { id: x.m ? x.m.id : null, name: x.m ? x.m.name : x.txt, read: x.txt, s: x.m ? x.m.s : 0, b: x.b, cut: !x.m && isCut(x.txt, D), two: x.two }
+      : { id: null, name: '', read: '', s: 0 };
   };
   return { want: pick(true), have: pick(false) };
 }
@@ -345,7 +382,8 @@ export function learnZones(an: Anchors, nm: { want: NameRead; have: NameRead }, 
   const a = nm.want && nm.want.b,
     b = nm.have && nm.have.b;
   if (!a || !b) return null;
-  const u = Math.max(a.h, b.h, 12);
+  // one line's height (a name on two lines is about 2.2 lines tall)
+  const u = Math.max(a.h / (nm.want.two ? 2.2 : 1), b.h / (nm.have.two ? 2.2 : 1), 12);
   const fr = (x: number, y: number, w: number, h: number): Rect => {
     const x1 = Math.max(0, x),
       y1 = Math.max(0, y),
@@ -354,9 +392,11 @@ export function learnZones(an: Anchors, nm: { want: NameRead; have: NameRead }, 
     return [x1 / W, y1 / H, (x2 - x1) / W, (y2 - y1) / H];
   };
   const xc = an.MR ? an.MR.xc : (a.x + b.x + b.w) / 2;
+  // down to well below the name: long names wrap onto a second line (Greater Essence of / Insulation)
+  const below = (r: Box) => r.y + r.h + u * 2.6 - (r.y - u * 4.4);
   return {
-    want: fr(a.x - u * 2.4, a.y - u * 4.4, u * 17, u * 6.2),
-    have: fr(b.x - u * 2.4, b.y - u * 4.4, u * 19, u * 6.2),
+    want: fr(a.x - u * 2.4, a.y - u * 4.4, u * 17, below(a)),
+    have: fr(b.x - u * 2.4, b.y - u * 4.4, u * 19, below(b)),
     mid: fr(xc - u * 12, a.y - u * 6.5, u * 24, u * 48),
     src: 'auto',
     w: W,
@@ -365,17 +405,16 @@ export function learnZones(an: Anchors, nm: { want: NameRead; have: NameRead }, 
 }
 export function nameIn(D: NameDict, lines: OcrLine[]): NameRead {
   let best: NameRead | null = null,
-    raw: NameRead | null = null;
-  for (const ln of lines || []) {
-    const txt = String(ln.t || '').trim();
-    if (!/[a-z]{3}/i.test(txt) || NOTNAME.test(LC(txt))) continue;
-    const ws = wordsOf([ln]);
-    const b = ws.length ? boxOf(ws) : null;
-    const m = matchName(txt, D);
-    if (m && (!best || m.s > best.s)) best = { id: m.id, name: m.name, read: txt, s: m.s, b };
-    if (/[a-z]{4}/i.test(txt) && (!raw || txt.length > raw.read.length)) raw = { id: null, name: txt, read: txt, s: 0, b };
+    raw: NameRead | null = null,
+    cut = false;
+  for (const x of nameLines(lines)) {
+    const m = matchName(x.txt, D);
+    if (m && (!best || m.s > best.s || (m.s === best.s && x.txt.length > best.read.length))) best = { id: m.id, name: m.name, read: x.txt, s: m.s, b: x.b, two: x.two };
+    if (!m && isCut(x.txt, D)) cut = true;
+    if (/[a-z]{4}/i.test(x.txt) && (!raw || x.txt.length > raw.read.length)) raw = { id: null, name: x.txt, read: x.txt, s: 0, b: x.b };
   }
-  return best || raw || { id: null, name: '', read: '', s: 0 };
+  if (best) return best;
+  return Object.assign(raw || { id: null, name: '', read: '', s: 0 }, cut ? { cut: true } : {});
 }
 
 // ---- the scan: desktop operations come in as arguments ----
@@ -442,7 +481,8 @@ export async function readZones(ocr: Ocr, D: NameDict, Z: { want: Rect; have: Re
   const mr = readMR(wb, an.MR) || readMR(wm, an.MR);
   Object.assign(json, { zones: Z, lw: ow.lines, lh: oh.lines, lm: om.lines, lmb: ob.lines, anch: an });
   const okN = (r: Row) => r[0] > 0;
-  return { an, want, have, A, C, mr, ok: !!((want.id || have.id) && (A.some(okN) || C.some(okN) || mr)) };
+  // a name cut off at the bottom of its area means the areas are too small: read the whole window and learn them again
+  return { an, want, have, A, C, mr, ok: !!((want.id || have.id) && !want.cut && !have.cut && (A.some(okN) || C.some(okN) || mr)) };
 }
 /** The fallback: read the whole picture to find the window (and learn the areas from it). */
 export async function fullRead(ocr: Ocr, D: NameDict, W: number, H: number, json: Record<string, unknown>): Promise<Read | null> {

@@ -373,14 +373,19 @@ export function liveRows(d: Desk): { it: Item; br: BestRoutes }[] {
     if (BASE[it.id] || it.example) continue;
     if (!BASES.some(([m]) => d.pair(it, m, 'b') || d.pair(it, m, 's'))) continue;
     const br = bestRoutes(d, it);
-    if (st.onlyPos && !(br.pick && (br.pick.m as number) > 1)) continue;
+    // a pinned currency is shown even when it doesn't pay
+    if (st.onlyPos && !(br.pick && (br.pick.m as number) > 1) && !(st.pins && st.pins['F:' + it.id])) continue;
     out.push({ it, br });
   }
   const key =
     st.liveSort === 'g'
       ? (x: { br: BestRoutes }) => (x.br.pick && isFinite(x.br.pick.pg as number) ? (x.br.pick.pg as number) : -1e9)
       : (x: { br: BestRoutes }) => (x.br.pick ? (x.br.pick.m as number) : 0);
-  return out.sort((a, b) => key(b) - key(a));
+  out.sort((a, b) => key(b) - key(a));
+  // pinned ones first, in the order you pinned them
+  const P = (st.pins || {}) as Record<string, number>;
+  const on = out.filter(x => P['F:' + x.it.id]).sort((a, b) => P['F:' + a.it.id] - P['F:' + b.it.id]);
+  return on.length ? [...on, ...out.filter(x => !P['F:' + x.it.id])] : out;
 }
 /** Recipes with every price, for the Live screen (profitable ones are shown there). */
 export function liveRecRows(d: Desk) {

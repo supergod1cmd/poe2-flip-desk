@@ -1095,3 +1095,62 @@ td.n > div.tline {
 .ovrow:hover {
   background: var(--hover, rgba(255, 255, 255, 0.04));
 }
+/* ★ pinned favourites */
+.pin {
+  flex: none;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--mute);
+  font-size: 16px;
+  line-height: 1;
+  cursor: pointer;
+  opacity: 0.55;
+}
+.pin:hover,
+.pin:focus-visible {
+  opacity: 1;
+  color: var(--gold, #d8b25a);
+}
+.pin.on {
+  opacity: 1;
+  color: var(--gold, #d8b25a);
+}
+.pinrow {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.ovpin {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  border-top: 1px solid var(--line);
+}
+.ovpin:first-of-type {
+  border-top: 0;
+}
+.ovopen {
+  display: flex;
+  flex: 1;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  padding: 6px 4px;
+  background: none;
+  border: 0;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.ovopen:hover {
+  background: var(--hover, rgba(255, 255, 255, 0.04));
+}
+.ovopen .sp,
+.ovrow .sp {
+  flex: 1;
+}

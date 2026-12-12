@@ -11,6 +11,7 @@
   import Chain from './Chain.svelte';
   import RouteSteps from './RouteSteps.svelte';
   import RatioBox from './RatioBox.svelte';
+  import Pin from './Pin.svelte';
 
   // The table does not redraw while you type in it (as 1.0.x): it catches up when you leave the box. Buttons
   // (sort, − / +) redraw at once.
@@ -126,7 +127,9 @@
             {@const p = br.pick as any}
             {@const o = !!app.st.open['L' + it.id]}
             <tr class="lrw" onclick={() => toggle(it.id)}
-              ><td class="first"><div class="it"><Icon {it} z={26} /><div class="nm">{it.name}</div></div></td><td data-l="Best way" class="small"
+              ><td class="first"
+                ><div class="pinrow"><Pin k={'F:' + it.id} name={it.name} /><div class="it"><Icon {it} z={26} /><div class="nm">{it.name}</div></div></div></td
+              ><td data-l="Best way" class="small"
                 >{#if p}<div class="bw"><span class="kind {p.kind}">{p.kind === 'now' ? 'now' : 'orders'}</span><Chain r={p} {it} z={18} /></div
                   >{#if p.ch}{@render sz(p, it, lad)}{/if}{:else}<span class="dim">needs a buy and a sell price</span>{/if}</td
               ><td class="n" data-l="Margin"

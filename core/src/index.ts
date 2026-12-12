@@ -11,6 +11,7 @@ export * from './reforge.ts';
 export * from './routes.ts';
 export * from './marketMaking.ts';
 export * from './check.ts';
+export * from './pins.ts';
 export * from './trends.ts';
 export * from './reading/index.ts';
 export * from './icons.ts';

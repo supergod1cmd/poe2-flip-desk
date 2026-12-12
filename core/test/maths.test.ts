@@ -168,6 +168,43 @@ describe('reading', () => {
     expect(d.st.book['orb-of-annulment>exalted-orb'].t).toBe(123);
     expect(it.d!.ex!.asks![0]).toEqual([45, 120]);
   });
+  describe('names that wrap onto two lines', () => {
+    const ess = ['Ice', 'Insulation', 'Thawing'];
+    const dict = () => {
+      for (const e of ess) if (!d.item(core.slug('Greater Essence of ' + e))) d.st.items.push(core.blankItem({ id: core.slug('Greater Essence of ' + e), name: 'Greater Essence of ' + e }));
+      d.st.items.push(core.blankItem({ id: 'uncut-support-gem-level-3', name: 'Uncut Support Gem (Level 3)' }));
+      return core.nameDict(d);
+    };
+    // as Windows reads the I want box: the name's first line, the stack size beside the picture, the second line
+    const want = [line('I WANT', 348, 190, 59, 14), line('Greater Essence of', 312, 225, 136, 14), line('1', 504, 236, 4, 11), line('Insulation', 312, 243, 73, 14)];
+    it('joins the two lines', () => {
+      const n = core.nameIn(dict(), want);
+      expect([n.id, n.two, n.cut]).toEqual(['greater-essence-of-insulation', true, undefined]);
+      expect(core.nameIn(dict(), [line('Uncut Support Gem', 312, 225, 146, 16), line('(Level 3)', 312, 243, 58, 17)]).id).toBe('uncut-support-gem-level-3');
+    });
+    it('does not guess when the second line was cut off', () => {
+      const D = dict();
+      // before, "Greater Essence of" was taken for Greater Essence of Ice
+      expect(core.matchName('Greater Essence of', D)).toBeNull();
+      expect(core.isCut('Greater Essence of', D)).toBe(true);
+      const n = core.nameIn(D, want.slice(0, 3));
+      expect([n.id, n.cut]).toEqual([null, true]);
+      expect(core.isCut('Exalted Orb', D)).toBe(false);
+      expect(core.matchName('Greater Essence of Insu1ation', D)!.id).toBe('greater-essence-of-insulation');
+    });
+    it('finds both names on the whole screen', () => {
+      const an = { MR: { x: 555, y: 166, w: 145, h: 16, xc: 627, yc: 174 } } as core.Anchors;
+      const lines = [...want, line('I HAVE', 851, 190, 52, 13), line('Exalted Orb', 812, 233, 83, 14), line('MARKET RATIO', 581, 167, 119, 14)];
+      const nm = core.findNames(dict(), lines, an, 1920, null);
+      expect([nm.want.id, nm.have.id]).toEqual(['greater-essence-of-insulation', 'exalted-orb']);
+      // the areas learned from it reach well below a name's second line
+      const z = core.zonesPx(core.learnZones(an, nm, 1920, 1080), 1920, 1080)!;
+      expect(z.want[1] + z.want[3]).toBeGreaterThan(257 + 14);
+      expect(z.have[1] + z.have[3]).toBeGreaterThan(257 + 14);
+      // and not much bigger for a name on two lines
+      expect(z.want[3]).toBeLessThan(150);
+    });
+  });
   it('the digit reader has its templates', () => {
     core.GLYPH.loadTemplates(core.GLYPH_T);
     expect(core.GLYPH.ready).toBe(true);

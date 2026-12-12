@@ -1,10 +1,11 @@
 <!-- Currency Desk → Recipes: buy inputs, convert, sell outputs. Every route is checked (Ex/Chaos in, Ex/Chaos out,
      best mix), with the prices you read in the last hour. Recipes that pay on outside prices are on Overview. -->
 <script lang="ts">
-  import { cls, fnum, freshDesk, num, pct, recCalc, recPG, sortRecipes, tplRecipes } from '@pfd/core';
+  import { cls, fnum, freshDesk, num, pct, pinKey, pinnedFirst, recCalc, recPG, sortRecipes, tplRecipes } from '@pfd/core';
   import { app } from '../lib/app.svelte';
-  import Icon from '../parts/Icon.svelte';
-  import RatioBox from '../parts/RatioBox.svelte';
+  import Icon from './Icon.svelte';
+  import RatioBox from './RatioBox.svelte';
+  import Pin from './Pin.svelte';
   import RecipeEditor from '../dialogs/RecipeEditor.svelte';
 
   const rows = $derived.by(() => {
@@ -14,7 +15,8 @@
     const D = app.desk,
       d = freshDesk(D),
       B = D.bankEx();
-    return sortRecipes(d, app.st.recipes, app.st.recSort || 'm').map((rc: any) => {
+    // pinned recipes first, in the order you pinned them
+    return pinnedFirst(D, sortRecipes(d, app.st.recipes, app.st.recSort || 'm'), (rc: any) => pinKey.recipe(rc.id)).map((rc: any) => {
       const c = recCalc(d, rc);
       const open = !!app.st.open['r' + rc.id];
       const ids = open ? [...new Set([...rc.inputs, ...rc.outputs].map((x: any) => x.id))].map(id => D.item(id)).filter(Boolean) : [];
@@ -87,7 +89,9 @@
               ><div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
                 {@render side(rc.inputs)}<span class="gold">→</span>{@render side(rc.outputs)}
               </div>
-              <div class="nm small" style="margin-top:4px">{rc.name} {#if !rc.verified}<span class="chip warn">unverified</span>{/if}</div></td
+              <div class="pinrow" style="margin-top:4px">
+                <Pin k={pinKey.recipe(rc.id)} name={rc.name} /><span class="nm small">{rc.name}</span>{#if !rc.verified}<span class="chip warn">unverified</span>{/if}
+              </div></td
             >
             {#if c.miss.length}
               <td class="n" data-l="Cost"></td><td class="n" data-l="Value"></td><td class="n" data-l="Margin"

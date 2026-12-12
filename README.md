@@ -10,7 +10,7 @@ Not affiliated with or endorsed by Grinding Gear Games.
 
 | Tab | What it does |
 |---|---|
-| **Currency Desk** | Reads the exchange with **Alt+Shift+F9** (changeable) and has four tabs. One rule runs through them: GGG suggests, your readings confirm. |
+| **Currency Desk** | Reads the exchange with **Alt+Shift+F9** (changeable) and has four tabs. One rule runs through them: GGG suggests, your readings confirm. ☆ pins a market, flip or recipe: it stays first in its tab (even when it doesn't pay) and is listed on Overview. |
 | ↳ **Overview** | **To check**: flips and recipes that pay on GGG's hourly prices (recipes use poe.ninja where GGG has no price), each with the markets to read; once you've read them all in the last hour it shows the exact profit at your prices, or that it didn't pay. **Best now**: the best arbitrage, flips and recipes from your readings of the last hour. |
 | ↳ **Arbitrage** | The gap inside one market, from your readings only: a buy order a step above the best buyer and a sell order a step below the best seller, sized per market, with fill times from GGG's hourly data and busy markets you haven't read yet. |
 | ↳ **Flips** | Every currency you've read with its best route: buy with one of Exalted, Chaos or Divine, sell for another, change back (fill now vs. place orders), by margin or profit per 1,000 gold. |
