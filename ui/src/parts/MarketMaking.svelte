@@ -2,22 +2,25 @@
      the best seller; when both fill you keep the gap. Only from your readings; GGG's hourly data gives the fill times
      and suggests busy markets you haven't read. -->
 <script lang="ts">
-  import { ago, cls, dur, fnum, ggId, mmDiscover, mmRows, pct, ratioTxt } from '@pfd/core';
+  import { ago, cls, dur, fnum, ggId, mmDiscover, mmRows, pct, pinKey, pinnedFirst, ratioTxt } from '@pfd/core';
   import { app } from '../lib/app.svelte';
   import { bnd, bsel } from '../lib/bind';
   import { gg } from '../lib/gg.svelte';
   import { live } from '../lib/live.svelte';
   import Icon from './Icon.svelte';
   import MMChart from './MMChart.svelte';
+  import Pin from './Pin.svelte';
 
   gg.wanted = true;
   gg.maybe();
   const V = $derived.by(() => {
     void app.ver;
     void gg.ver;
-    const rows = mmRows(app.desk, gg.data);
-    const top = rows.filter(r => !r.need && !r.tight && !r.crossed && !r.overBudget).slice(0, 5);
-    const scanned = new Set(rows.map(r => [ggId(gg.data, r.X.name), ggId(gg.data, r.Q.name)].sort().join('|')));
+    const all = mmRows(app.desk, gg.data);
+    // the 5 that fit your order slots go by profit; pinned markets are listed first
+    const top = all.filter(r => !r.need && !r.tight && !r.crossed && !r.overBudget).slice(0, 5);
+    const rows = pinnedFirst(app.desk, all, r => pinKey.arb(r.X.id, r.Q.id));
+    const scanned = new Set(all.map(r => [ggId(gg.data, r.X.name), ggId(gg.data, r.Q.name)].sort().join('|')));
     return { rows, top, disc: mmDiscover(app.desk, gg.data, scanned).slice(0, 10), S: app.st.mmSteps || 1, bank: app.desk.bankEx() };
   });
   const G = $derived((void gg.ver, { t: gg.data.t, league: gg.data.league, nH: Object.keys(gg.data.hours).length }));
@@ -48,11 +51,13 @@
   }
 </script>
 
-{#snippet pairI(r: any)}<span class="it"
-    ><Icon it={r.X} z={24} /><span class="gold">/</span><Icon it={r.Q} z={24} /><span class="nm"
-      >{r.X.name} <span class="dim">in {r.Q.name.replace(/ Orb$/, '')}</span></span
-    ></span
-  >{/snippet}
+{#snippet pairI(r: any)}<div class="pinrow">
+    <Pin k={pinKey.arb(r.X.id, r.Q.id)} name={r.X.name + ' in ' + r.Q.name} /><span class="it"
+      ><Icon it={r.X} z={24} /><span class="gold">/</span><Icon it={r.Q} z={24} /><span class="nm"
+        >{r.X.name} <span class="dim">in {r.Q.name.replace(/ Orb$/, '')}</span></span
+      ></span
+    >
+  </div>{/snippet}
 
 <div class="mmhead">
   <p class="mute" style="margin:0;max-width:80ch">

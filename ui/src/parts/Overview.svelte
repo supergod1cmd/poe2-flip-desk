@@ -3,7 +3,23 @@
      last hour, the exact result from your readings. Best now: the best arbitrage, flips and recipes you read. -->
 <script lang="ts">
   import { untrack } from 'svelte';
-  import { PAYS, addToDesk, ago, bestNow, flipChecks, freshDesk, ggDesk, pct, recipeChecks, type CheckMark, type FlipCheck, type RecipeCheck } from '@pfd/core';
+  import {
+    FRESH_MS,
+    PAYS,
+    addToDesk,
+    ago,
+    bestNow,
+    flipChecks,
+    freshDesk,
+    ggDesk,
+    pct,
+    pinRows,
+    recipeChecks,
+    type CheckMark,
+    type FlipCheck,
+    type PinRow,
+    type RecipeCheck
+  } from '@pfd/core';
   import { app } from '../lib/app.svelte';
   import { gg } from '../lib/gg.svelte';
   import { live } from '../lib/live.svelte';
@@ -11,6 +27,7 @@
   import Kbd from './Kbd.svelte';
   import CkChain from './CkChain.svelte';
   import GGLine from './GGLine.svelte';
+  import Pin from './Pin.svelte';
 
   const PAGE = 5;
   let shownF = $state(PAGE),
@@ -26,6 +43,7 @@
       flips: flipChecks(d, gg.data, { now, fd }),
       recipes: recipeChecks(d, gg.data, { now, fd, gd }),
       best: bestNow(d, gg.data, { now, fd }),
+      pins: pinRows(d, gg.data),
       has: Object.keys(gg.data.hours).length > 0
     };
   }
@@ -51,6 +69,10 @@
     app.changed(false);
     app.goSub(sub);
   }
+  function openPin(p: PinRow) {
+    open(p.sub, p.open);
+  }
+  const KIND: Record<string, [string, string]> = { arb: ['gap', 'orders'], flip: ['flip', 'now'], recipe: ['recipe', 'orders'] };
   function add(c: FlipCheck) {
     const it = addToDesk(app.desk, c.idea.path[1]);
     app.changed();
@@ -90,6 +112,28 @@
       style="color:var(--warn)">didn't pay at your prices</span
     >
     <div class="small dim">{pct(c.exact.M.mix)}</div>{/if}{/snippet}
+
+{#if V.pins.length}
+  <div class="lhrow">
+    <h2 class="lh">Pinned</h2>
+    <span class="sp"></span><span class="small dim">at your saved prices, with how old they are</span>
+  </div>
+  <div class="card ovcard" id="ovPins" style="margin-bottom:18px">
+    {#each V.pins as p (p.key)}{@const now = Math.max(app.clock, Date.now())}<div class="ovpin">
+        <Pin k={p.key} name={p.name} /><button class="ovopen" title="Open it" onclick={() => openPin(p)}
+          ><span class="kind {KIND[p.kind][1]}">{KIND[p.kind][0]}</span><span class="it"
+            >{#if p.a}<Icon it={p.a} z={22} />{/if}{#if p.b}<Icon it={p.b} z={22} />{/if}<span class="nm">{p.name}</span></span
+          ><span class="sp"></span>{#if p.g != null}<span class="margin {p.g > 1 ? 'pos' : 'neg'}">{pct(p.g)}</span>{#if isFinite(p.profitEx)}<span
+                class="small {p.profitEx > 0 ? 'pos' : 'neg'}">{money(p.profitEx, 1)}</span
+              >{/if}{:else}<span class="small dim">{p.note}</span>{/if}<span
+            class="small"
+            style={p.t && now - p.t < FRESH_MS ? 'color:var(--mute)' : 'color:var(--warn)'}
+            title="When its oldest price was read">{p.t ? (now - p.t < FRESH_MS ? 'read ' : 'read again · ') + ago(p.t, now) : 'not read'}</span
+          ></button
+        >
+      </div>{/each}
+  </div>
+{/if}
 
 <div class="lhrow">
   <h2 class="lh">To check</h2>
@@ -166,7 +210,7 @@
 
 <div class="lhrow" style="margin-top:26px">
   <h2 class="lh">Best now</h2>
-  <span class="sp"></span><span class="small dim">from your readings of the last hour</span>
+  <span class="sp"></span><span class="small dim">from your readings of the last hour · ☆ on a row in Arbitrage, Flips or Recipes pins it here</span>
 </div>
 <div class="ovbest">
   <div class="card ovcard">
