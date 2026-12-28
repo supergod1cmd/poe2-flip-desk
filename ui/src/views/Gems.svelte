@@ -1,13 +1,46 @@
 <!-- Gem corrupting: cut a cheap gem, add quality and sockets, corrupt it with a Vaal Orb, sell what comes out. -->
 <script lang="ts">
-  import { GO, GODDS, JEW, UL, chance21, cls, compareGems, currentGem, fnum, gemCalc, gemConf, gemDefaults, gemProject, gemSim, gemVerdict, num, omenCompare, pb, secondCorruption, uid } from '@pfd/core';
+  import {
+    GEM_CUR,
+    GO,
+    GODDS,
+    JEW,
+    chance21,
+    cls,
+    compareGems,
+    currentGem,
+    fnum,
+    gemCalc,
+    gemConf,
+    gemDefaults,
+    gemMoney,
+    gemProject,
+    gemSetCur,
+    gemSim,
+    gemVerdict,
+    num,
+    pb,
+    secondCorruption,
+    uid,
+    type GemCur
+  } from '@pfd/core';
   import { app } from '../lib/app.svelte';
   import { bchk, bnd, bsel } from '../lib/bind';
   import Icon from '../parts/Icon.svelte';
   import Market from '../parts/Market.svelte';
   import Sure from '../parts/Sure.svelte';
 
-  const CU: Record<string, string> = { div: 'Divine', ex: 'Exalted', c: 'Chaos' };
+  // what the typed amounts are in (Exalted only for a gem from before that can't be changed over yet: no Divine rate)
+  const CU: Record<string, string> = { div: 'Divine', c: 'Chaos', ex: 'Exalted' };
+  // gems set up in Exalted before are changed over to Divine once, keeping what the amounts are worth
+  $effect.pre(() => {
+    void app.ver;
+    const d = app.desk;
+    if (!app.st.gems || !app.st.gems.list || !app.st.gems.list.length) return;
+    let n = 0;
+    for (const g of app.st.gems.list) if (g.cur !== 'div' && g.cur !== 'c' && gemSetCur(d, g, 'div')) n++;
+    if (n) app.changed();
+  });
   const V = $derived.by(() => {
     void app.ver;
     const d = app.desk;
@@ -23,13 +56,16 @@
       N,
       tl: pr.tally || {},
       lvl: gemVerdict(c.m),
-      omen: ok ? omenCompare(d, pr, c) : null,
       cc: secondCorruption(d, pr, c),
       cmp: compareGems(d),
       conf: ok ? gemConf(c) : null
     };
   });
-  const money = (v: number, s?: boolean) => app.desk.money(v, s);
+  // amounts in the gem's currency (Divine or Chaos)
+  const money = (v: number, s?: boolean) => gemMoney(app.desk, currentGem(app.desk), v, s);
+  function setCur(to: GemCur) {
+    if (gemSetCur(app.desk, currentGem(app.desk), to)) app.changed();
+  }
   let sim = $state<any>(null);
 
   function pick(id: string) {
@@ -95,7 +131,7 @@
       <Icon {it} z={28} />
       <div>
         <div class="small" style="font-weight:600">{qty ? qty + ' × ' : ''}{label || it.name}</div>
-        <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:4px"><div><Market {it} m="ex" /></div><div><Market {it} m="c" /></div></div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:4px"><div><Market {it} m="div" /></div><div><Market {it} m="c" /></div></div>
       </div>
     </div>{/if}{/snippet}
 
@@ -119,7 +155,7 @@
     <div class="card meter" id="gemHero">
       <div class="mt">
         <div>
-          <div class="small mute">Pays back per attempt · {pr.name}{pr.omen ? ', with Omen of Corruption' : ''}</div>
+          <div class="small mute">Pays back per attempt · {pr.name}</div>
           {#if ok}
             <div class="verdict {lvl[0]}">
               <span class="big">{(c.m * 100).toFixed(0)}%</span><span
@@ -140,11 +176,6 @@
             <dl class="kv">
               <dt>Cost per attempt</dt>
               <dd>{money(c.cost)}</dd>
-              {#if V.omen}<dt>Omen of Corruption</dt>
-                <dd>
-                  pays back <span class={cls(V.omen.with.m)}>{pb(V.omen.with.m)} with</span> ·
-                  <span class={cls(V.omen.without.m)}>{pb(V.omen.without.m)} without</span> → <b>{V.omen.useOmen ? 'use it' : 'skip it'}</b>
-                </dd>{/if}
               <dt>Chance of level 21</dt>
               <dd>{(c.P.lvl * 100).toFixed(1)}% · 1 in {fnum(1 / c.P.lvl, 1)}</dd>
               <dt>Average cost of one level-21 gem</dt>
@@ -167,17 +198,11 @@
       <div class="form" style="margin-top:10px">
         <label>Gem name<input {...bnd('gm|name')} placeholder="e.g. Spark" /></label><label
           >Gem type{@render sel('gm|type', [['skill', 'Skill gem'], ['spirit', 'Spirit gem']], pr.type)}</label
-        ><label
-          >Gem prices in{@render sel(
-            'gm|cur',
-            [
-              ['div', 'Divine'],
-              ['ex', 'Exalted'],
-              ['c', 'Chaos']
-            ],
-            pr.cur
-          )}</label
-        >
+        ><div class="flab" role="group" aria-label="Amounts in">
+          Amounts in<span class="seg" id="gemCur"
+            >{#each GEM_CUR as [k, l] (k)}<button aria-pressed={pr.cur === k} onclick={() => setCur(k)}>{l}</button>{/each}</span
+          >
+        </div>
         <label>Starting gem costs ({CU[pr.cur]})<input {...bnd('gm|start')} inputmode="decimal" placeholder="e.g. 0.05" /></label>
         <label
           >Starting gem level{@render sel(
@@ -198,16 +223,7 @@
           )}</label
         >
         {#if pr.jew !== 'none'}<label>How many Jeweller’s Orbs<input {...bnd('gm|jewN')} inputmode="numeric" /></label>{/if}
-        <label
-          >Omen of Corruption (removes “no change”){@render sel(
-            'gm|omen',
-            [
-              ['1', 'Yes'],
-              ['0', 'No']
-            ],
-            pr.omen ? '1' : '0'
-          )}</label
-        >
+
       </div>
       <div class="small mute" style="margin-top:14px">Currency prices (I want : I have), shared with the other tabs</div>
       <div class="prices">
@@ -215,7 +231,7 @@
             (JEW as any)[pr.jew][1],
             null,
             pr.jewN
-          )}{/if}{#if pr.omen}{@render priceRow('omen-of-corruption', null, 1)}{/if}{#if pr.startLow}{@render priceRow(
+          )}{/if}{#if pr.startLow}{@render priceRow(
             pr.type === 'spirit' ? 'uncut-spirit-gem-level-20' : 'uncut-skill-gem-level-20',
             'Level-20 uncut gem (only for gems you level up and sell)',
             null
@@ -319,7 +335,7 @@
             <dd>{fnum(c.gold * N, 0)}</dd>
           </dl>{:else}<p class="small dim">Needs every price above.</p>{/if}
         {#if c.n}<p class="small mute" style="margin-top:10px">
-            Your tally: {c.n} attempts, {tl.lvl || 0} level 21 (expected {fnum((GODDS as any)[pr.omen ? 'omen' : 'plain'].lvl * c.n, 1)}). Worth so far {money(
+            Your tally: {c.n} attempts, {tl.lvl || 0} level 21 (expected {fnum(GODDS.lvl * c.n, 1)}). Worth so far {money(
               GO.reduce((a, [k]) => a + (tl[k] || 0) * c.net[k], 0)
             )} vs {money(c.cost * c.n)} spent.
           </p>{/if}
@@ -410,7 +426,7 @@
     </div>
     <div class="note">
       <b>How the odds work.</b> A Vaal Orb on a skill gem picks one of four equally likely results: no change, level +1 or −1, socket +1 or −1, or
-      quality −3 to +3. Omen of Corruption removes “no change”, so +1 level goes from 1 in 8 to 1 in 6. Gemcutter’s Prisms add 5% quality each;
+      quality −3 to +3, so +1 level is 1 in 8. Gemcutter’s Prisms add 5% quality each;
       Lesser, Greater and Perfect Jeweller’s Orbs set 3, 4 and 5 sockets. A corrupted gem can still be levelled with an uncut gem and keeps its +1
       level, so starting low and levelling only the winners saves money. The quality steps are assumed equally likely (community estimate) — use the
       tally to check against your own results.
