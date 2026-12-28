@@ -1154,3 +1154,14 @@ td.n > div.tline {
 .ovrow .sp {
   flex: 1;
 }
+/* a form field that is a group of buttons, laid out like a label */
+.form .flab {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 13px;
+  color: var(--mute);
+}
+.form .flab .seg {
+  align-self: flex-start;
+}

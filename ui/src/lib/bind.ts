@@ -48,6 +48,8 @@ export function setBind(b: string, v: any): void {
   if (k[0] === 'x') {
     const it: any = app.desk.item(k[1]);
     if (it) {
+      // the Divine market is added the first time a price is typed in it
+      if (!it.r[k[2]]) it.r[k[2]] = { b: ['', '', ''], s: ['', '', ''] };
       (it.r as any)[k[2]][k[3]][+k[4]] = v;
       it.example = false;
       if (+k[4] < 2) {
@@ -74,7 +76,7 @@ export function setBind(b: string, v: any): void {
   } else if (k[0] === 'gm') {
     const g = gp();
     if (g) {
-      g[k[1]] = k[1] === 'startLow' || k[1] === 'omen' ? v === true || v === '1' : v;
+      g[k[1]] = k[1] === 'startLow' ? v === true || v === '1' : v;
       if (k[1] !== 'name' && k[1] !== 'batch') g.example = false;
     }
   } else if (k[0] === 'gv') {

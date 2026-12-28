@@ -1,9 +1,10 @@
-// Gem corrupting (the Gems tab). Ported from 1.0.x 14-gems.js; the numbers are unchanged.
+// Gem corrupting (the Gems tab). Ported from 1.0.x 14-gems.js.
 // Vaal Orb on a skill gem: four 25% buckets — no change, level ±1, socket ±1, quality −3..+3
-// (7 equal steps assumed). Omen of Corruption removes "no change", so each other bucket becomes 1/3.
+// (7 equal steps assumed). The Omen of Corruption is no longer in the game, so there is one set of odds.
+// Amounts are typed and shown in Divine or Chaos (each gem picks one).
 import type { Desk } from './desk.ts';
 import type { Market } from './model.ts';
-import { num, uid } from './util.ts';
+import { fnum, num, uid } from './util.ts';
 
 export type Outcome = 'lvl' | 'sock' | 'q23' | 'q2122' | 'none' | 'brick';
 /** [key, label, hint] */
@@ -15,10 +16,15 @@ export const GO: [Outcome, string, string][] = [
   ['none', 'Nothing useful', 'no change, or same / lower quality'],
   ['brick', 'Bricked', '−1 level or −1 socket']
 ];
-export const GODDS: Record<'plain' | 'omen', Record<Outcome, number>> = {
-  plain: { lvl: 0.125, sock: 0.125, q23: 0.25 / 7, q2122: 0.5 / 7, none: 0.25 + 1 / 7, brick: 0.25 },
-  omen: { lvl: 1 / 6, sock: 1 / 6, q23: 1 / 21, q2122: 2 / 21, none: 4 / 21, brick: 1 / 3 }
-};
+export const GODDS: Record<Outcome, number> = { lvl: 0.125, sock: 0.125, q23: 0.25 / 7, q2122: 0.5 / 7, none: 0.25 + 1 / 7, brick: 0.25 };
+/** The currencies a gem's amounts can be in. */
+export const GEM_CUR: [GemCur, string][] = [
+  ['div', 'Divine'],
+  ['c', 'Chaos']
+];
+export type GemCur = 'div' | 'c';
+/** The gem's currency: Divine or Chaos (gems set up in Exalted before are changed over by gemSetCur). */
+export const gemCur = (pr: { cur?: string }): GemCur => (pr.cur === 'c' ? 'c' : 'div');
 export type JewKey = 'none' | 'lesser' | 'greater' | 'perfect';
 /** [label, item id, sockets] */
 export const JEW: Record<JewKey, [string, string | null, number]> = {
@@ -40,7 +46,6 @@ export interface GemProject {
   prisms: string;
   jew: JewKey;
   jewN: string;
-  omen: boolean;
   vals: Record<Outcome, string>;
   sell: Record<Outcome, boolean>;
   batch: string;
@@ -68,7 +73,6 @@ export function gemProject(o?: Partial<GemProject>): GemProject {
       prisms: '4',
       jew: 'perfect',
       jewN: '1',
-      omen: true,
       vals: { lvl: '', sock: '', q23: '', q2122: '', none: '', brick: '' },
       sell: { lvl: true, sock: true, q23: true, q2122: false, none: false, brick: false },
       batch: '30',
@@ -106,7 +110,6 @@ export interface GemCalc {
   nJ: number;
   pP: number;
   pJ: number;
-  pO: number;
   pV: number;
   gold: number;
   miss: string[];
@@ -124,6 +127,7 @@ export function gemCalc(d: Desk, pr: GemProject): GemCalc {
     const n = num(v);
     return n > 0 ? d.fromU(n, pr.cur) : n === 0 ? 0 : NaN;
   };
+  // (pr.cur is Divine or Chaos; an Exalted one from before is changed over when the tab opens)
   const miss: string[] = [];
   const it = (id: string) => d.item(id);
   const price = (id: string, lab?: string) => {
@@ -139,24 +143,21 @@ export function gemCalc(d: Desk, pr: GemProject): GemCalc {
   const jewId = JEW[pr.jew][1] as string;
   const pP = nP ? price('gemcutter-s-prism') : 0,
     pJ = nJ ? price(jewId) : 0,
-    pO = pr.omen ? price('omen-of-corruption') : 0,
     pV = price('vaal-orb');
-  const cost = (start > 0 ? start : 0) + nP * pP + nJ * pJ + pO + pV;
+  const cost = (start > 0 ? start : 0) + nP * pP + nJ * pJ + pV;
   const uId = pr.type === 'spirit' ? 'uncut-spirit-gem-level-20' : 'uncut-skill-gem-level-20';
   const needU = GO.some(([k]) => pr.startLow && pr.sell[k]);
   const U = needU ? price(uId) : 0;
   const gold =
     nP * d.goldOf(it('gemcutter-s-prism')) +
     (nJ ? nJ * d.goldOf(it(jewId)) : 0) +
-    (pr.omen ? d.goldOf(it('omen-of-corruption')) : 0) +
     d.goldOf(it('vaal-orb'));
   const tl = pr.tally || {},
     n = GO.reduce((a, [k]) => a + (tl[k] || 0), 0),
     useT = pr.useTally && n > 0;
-  const base = GODDS[pr.omen ? 'omen' : 'plain'];
   const P = {} as Record<Outcome, number>;
   GO.forEach(([k]) => {
-    P[k] = useT ? (tl[k] || 0) / n : base[k];
+    P[k] = useT ? (tl[k] || 0) / n : GODDS[k];
   });
   const net = {} as Record<Outcome, number>,
     vmiss: string[] = [];
@@ -188,7 +189,6 @@ export function gemCalc(d: Desk, pr: GemProject): GemCalc {
     nJ,
     pP,
     pJ,
-    pO,
     pV,
     gold,
     miss: [...new Set(miss)],
@@ -208,13 +208,30 @@ export const gemVerdict = (m: number): ['pos' | 'warn' | 'neg', string] =>
 /** Chance of at least one level 21 in N attempts. */
 export const chance21 = (c: GemCalc, N: number): number => 1 - (1 - c.P.lvl) ** N;
 
-/** With and without the Omen of Corruption, for the "use the omen?" hint. */
-export function omenCompare(d: Desk, pr: GemProject, c: GemCalc) {
-  const alt = gemCalc(d, Object.assign({}, pr, { omen: !pr.omen }));
-  if (alt.miss.length) return null;
-  const w = pr.omen ? c : alt,
-    wo = pr.omen ? alt : c;
-  return { with: w, without: wo, useOmen: w.profit > wo.profit };
+/** An amount in Exalted, shown in the gem's currency: "1.25 div", "+38 c" (Divine for a gem not changed over yet). */
+export function gemMoney(d: Desk, pr: { cur?: string }, ex: number, sign?: boolean): string {
+  if (!isFinite(ex)) return '—';
+  const u = gemCur(pr),
+    v = ex / d.fromU(1, u);
+  if (!isFinite(v)) return '—';
+  return (sign && v > 0 ? '+' : '') + fnum(v, Math.abs(v) >= 100 ? 0 : Math.abs(v) >= 10 ? 1 : 2) + ' ' + (u === 'div' ? 'div' : 'c');
+}
+/** Changes the currency a gem's amounts are typed in, keeping what they are worth (at your rates). */
+export function gemSetCur(d: Desk, pr: GemProject, to: GemCur): boolean {
+  const from = pr.cur;
+  if (from === to) return false;
+  const k = d.fromU(1, from) / d.fromU(1, to);
+  // without both rates the amounts can't be changed over: leave the gem as it is
+  if (!(k > 0) || !isFinite(k)) return false;
+  const conv = (s: string) => {
+    const n = num(s);
+    return n > 0 ? String(Number((n * k).toPrecision(4))) : s;
+  };
+  pr.start = conv(pr.start);
+  for (const o of Object.keys(pr.vals) as Outcome[]) pr.vals[o] = conv(pr.vals[o]);
+  pr.cc2123 = conv(pr.cc2123);
+  pr.cur = to;
+  return true;
 }
 
 /** Second corruption with a Crystallised Corruption: sell now, or gamble? */

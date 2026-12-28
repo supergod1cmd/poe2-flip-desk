@@ -16,7 +16,7 @@ Not affiliated with or endorsed by Grinding Gear Games.
 | ↳ **Flips** | Every currency you've read with its best route: buy with one of Exalted, Chaos or Divine, sell for another, change back (fill now vs. place orders), by margin or profit per 1,000 gold. |
 | ↳ **Recipes** | Vendor and bench recipes priced from your readings of the last hour, with gold cost; add and edit recipes here. |
 | **Reforge** | 3-to-1 Reforging Bench pools (catalysts, refined catalysts, perfect essences, soul cores, wombgifts…): which input to buy in which currency, where to sell each result, and how many to buy to be 90% / 95% sure of a profit. Odds can come from published data or your own tally. |
-| **Gems** | Corrupting uncut gems: expected value, outcome odds, and how many gems you need to be 90% / 95% sure of ending in profit. |
+| **Gems** | Corrupting uncut gems: expected value, outcome odds, and how many gems you need to be 90% / 95% sure of ending in profit. Amounts in Divine or Chaos. |
 | **Trends** | Daily price history across leagues from [poe2scout](https://poe2scout.com), compared by league day. |
 | **Links** | Items whose prices move together across leagues (rank correlation, must hold in several leagues). |
 | **Data** | Every item, its prices, gold fees and sources; export / import. |
